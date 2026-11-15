@@ -1,6 +1,7 @@
 let products=[];
 let bag=JSON.parse(localStorage.getItem("ah-bag")||"[]");
 const $=selector=>document.querySelector(selector);
+let quoteVersion=0;
 
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
@@ -16,7 +17,10 @@ function toast(message){
 function renderBag(){
   $("#bag-count").textContent=bag.reduce((sum,item)=>sum+item.qty,0);
   $("#bag-items").innerHTML=bag.length?bag.map(item=>{const photo=Array.isArray(item.photos)?item.photos[0]:null;return `<div class="bag-item">${photo?`<img class="bag-item-image" src="${escapeHtml(photo)}" alt="" />`:`<span class="bag-item-image bag-item-placeholder"></span>`}<div class="bag-item-copy">${escapeHtml(item.name)}<small>$${item.price} × ${item.qty}</small></div><button class="remove-item" data-remove="${escapeHtml(item.id)}">Remove</button></div>`}).join(""):`<p class="fine-print">Your bag is waiting for something special.</p>`;
-  $("#bag-total").textContent="$"+bag.reduce((sum,item)=>sum+item.price*item.qty,0);
+  const version=++quoteVersion;
+  $("#bag-total").textContent=bag.length?"Calculating…":"$0";
+  $("#bag-shipping").textContent=bag.length?"Calculating…":"—";
+  if(bag.length)fetch("/api/shipping-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:bag.map(item=>({id:item.id,quantity:item.qty}))})}).then(async response=>{if(!response.ok)throw new Error(await response.text());return response.json()}).then(quote=>{if(version!==quoteVersion)return;$("#bag-shipping").textContent="$"+(quote.shippingCents/100).toFixed(2);$("#bag-total").textContent="$"+(quote.totalCents/100).toFixed(2)}).catch(()=>{if(version!==quoteVersion)return;$("#bag-shipping").textContent="Calculated at checkout";$("#bag-total").textContent="—"});
 }
 
 async function loadProduct(){

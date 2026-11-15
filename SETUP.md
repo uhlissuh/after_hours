@@ -64,26 +64,29 @@ The script uses the Cloudflare account authorized by `npx wrangler login`, shows
 
 ## 5. Connect Stripe Checkout
 
-Stripe Checkout accepts payment and collects a US shipping address. Completed purchases are saved in D1 and appear at `/admin/orders.html`.
+Stripe Checkout collects a US shipping address and adds one shipping charge to each order. Live checkout is **disabled in code**, even if live credentials have been configured. Only the signed-in owner can enable sandbox checkout for their own browser.
 
-1. In the [Stripe Dashboard](https://dashboard.stripe.com/), copy the **Secret key** for the mode you want to use. Start with the test-mode key.
-2. In the Cloudflare project settings, add an encrypted environment variable named `STRIPE_SECRET_KEY`.
-3. In Stripe, open **Developers → Webhooks**, add an endpoint, and use:
+1. Create a [general sandbox](https://docs.stripe.com/sandboxes) in Stripe and open it. Under API keys, copy its `sk_test_...` secret key.
+2. In the Cloudflare Pages project, open **Settings → Variables and Secrets**. Add these **encrypted** secrets for Production:
 
-   `https://YOUR_PROJECT.pages.dev/api/stripe/webhook`
+   - `STRIPE_SANDBOX_SECRET_KEY`: sandbox `sk_test_...`
+   - `STRIPE_LIVE_SECRET_KEY`: live `sk_live_...` (get this from the live Stripe account, not the sandbox)
 
-4. Subscribe the endpoint to `checkout.session.completed`.
-5. Copy the webhook endpoint's signing secret and add it to Cloudflare as the encrypted environment variable `STRIPE_WEBHOOK_SECRET`.
-6. Redeploy the Pages project after adding the variables.
+3. In the Stripe sandbox, open **Workbench → Webhooks**. Create a **Snapshot** webhook endpoint (our handler expects `event.data.object`) for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` with URL:
 
-For local Stripe testing, put test values in `.dev.vars`:
+   `https://after-hours-crafts.pages.dev/api/stripe/sandbox-webhook`
 
-```text
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-```
+4. Copy that endpoint's `whsec_...` signing secret into the Cloudflare Production secret `STRIPE_SANDBOX_WEBHOOK_SECRET`.
+5. Switch to the *live* Stripe account and create a separate Snapshot webhook for the same four events with URL:
 
-Never commit `.dev.vars` or either Stripe secret. Stripe test purchases do not move real money. Switch to the live secret and create a live-mode webhook only when the store is ready to accept real orders.
+   `https://after-hours-crafts.pages.dev/api/stripe/webhook`
+
+6. Put its **different** `whsec_...` secret in `STRIPE_LIVE_WEBHOOK_SECRET`. Stripe API keys and webhook signing secrets are not interchangeable.
+7. Redeploy after setting the secrets. Sign in at `/admin/`, select **Use Stripe sandbox in this signed-in browser**, and open the shop in the *same browser*. A banner marks sandbox checkout. Unauthenticated visitors cannot enable it and live checkout stays blocked.
+
+For local testing, add `STRIPE_SANDBOX_SECRET_KEY=sk_test_...` to `.dev.vars` (which is ignored by Git), then run `./scripts/start-local.sh --stripe`. This starts the project-installed Stripe CLI with the same sandbox key, forwards the four sandbox events to localhost, and passes its temporary `whsec_...` signing secret to Wrangler as a local binding without writing it to a file. Press Ctrl+C to stop both processes. The Stripe CLI signing secret differs from the Dashboard webhook endpoint secret; do not put the Dashboard secret in `.dev.vars` when using `--stripe`. Plain `./scripts/start-local.sh` runs without Stripe CLI.
+
+The `0004_product_item_weight.sql` and `0005_checkout_modes.sql` migrations must be applied to production using `./scripts/migrate-production.sh` **before deploying the updated Functions**. Never commit Stripe secrets or paste them into a chat. Sandbox purchases must be labeled as tests; they do not reduce real inventory.
 
 ## 6. Deploy
 

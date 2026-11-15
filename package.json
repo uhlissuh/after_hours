@@ -9,6 +9,7 @@
     "start": "npm run dev"
   },
   "devDependencies": {
+    "@stripe/cli": "^1.55.11",
     "wrangler": "^4.0.0"
   }
 }

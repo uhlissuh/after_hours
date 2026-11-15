@@ -4,7 +4,9 @@ const PRODUCT_CATEGORIES = new Set(["accessories", "clothing", "home-decor"]);
 
 function isValidProduct(item) {
   return item?.name && PRODUCT_CATEGORIES.has(item.category) &&
-    Number.isFinite(Number(item.price)) && Number.isFinite(Number(item.stock));
+    Number.isFinite(Number(item.price)) && Number.isFinite(Number(item.stock)) &&
+    item.item_weight_oz !== "" && item.item_weight_oz != null &&
+    Number.isFinite(Number(item.item_weight_oz)) && Number(item.item_weight_oz) > 0;
 }
 
 function photoKeys(photos) {
@@ -38,11 +40,11 @@ export async function onRequestPost({ request, env }) {
   if (!await getSession(request, env)) return new Response("Unauthorized", { status: 401 });
   const item = await request.json();
   if (!isValidProduct(item)) {
-    return new Response("Product name, category, price, and stock are required", { status: 400 });
+    return new Response("Product name, category, price, stock, and a positive item weight are required", { status: 400 });
   }
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos) VALUES (?,?,?,?,?,?,?,?,?)")
-    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : [])).run();
+  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz)).run();
   return Response.json({ id }, { status: 201 });
 }
 
@@ -51,7 +53,7 @@ export async function onRequestPut({ request, env }) {
   const item = await request.json();
   if (!item.id) return new Response("Product id is required", { status: 400 });
   if (!isValidProduct(item)) {
-    return new Response("Product name, category, price, and stock are required", { status: 400 });
+    return new Response("Product name, category, price, stock, and a positive item weight are required", { status: 400 });
   }
 
   const current = await env.DB.prepare("SELECT photos FROM products WHERE id = ?").bind(item.id).first();
@@ -59,7 +61,7 @@ export async function onRequestPut({ request, env }) {
 
   const photos = Array.isArray(item.photos) ? item.photos : [];
   await env.DB.prepare(
-    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ? WHERE id = ?"
+    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ? WHERE id = ?"
   ).bind(
     item.name.trim(),
     item.category,
@@ -67,6 +69,7 @@ export async function onRequestPut({ request, env }) {
     Math.max(0, Number(item.stock)),
     item.description || "",
     JSON.stringify(photos),
+    Number(item.item_weight_oz),
     item.id
   ).run();
 

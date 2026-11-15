@@ -1,0 +1,2 @@
+ALTER TABLE sessions ADD COLUMN checkout_test INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN stripe_mode TEXT NOT NULL DEFAULT 'live';

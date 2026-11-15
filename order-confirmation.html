@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Order status · After Hours Crafts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .confirmation{max-width:650px;margin:85px auto 110px;padding:60px 8%;background:var(--paper);text-align:center}.confirmation h1{font:500 clamp(44px,7vw,70px)/1 "Playfair Display",serif;letter-spacing:-.05em;margin:0 0 25px}.confirmation>p:not(.eyebrow){color:var(--muted);line-height:1.6}.confirmation ul{list-style:none;text-align:left;padding:20px 0;margin:25px 0;border-block:1px solid var(--line)}.confirmation li{display:flex;justify-content:space-between;gap:20px;padding:8px 0;font-size:13px}.confirmation-total{font:16px "DM Mono",monospace}.confirmation .button{margin-top:30px}@media(max-width:700px){.confirmation{margin:40px 6% 80px;padding:45px 7%}}
+    </style>
+  </head>
+  <body>
+    <div class="checkout-mode-banner" id="confirmation-test-banner" hidden>STRIPE SANDBOX — test order, no real payment.</div>
+    <header class="site-header"><a class="logo" href="/"><span class="logo-symbol">☾<b>✦</b><i>✦</i></span><strong>after hours crafts</strong></a><nav><a href="/">shop</a><a href="/lessons.html">lessons</a><a href="/campaigns.html">dance reels</a></nav></header>
+    <main class="confirmation" aria-live="polite">
+      <p class="eyebrow">after hours crafts</p>
+      <h1 id="confirmation-title">Checking your order…</h1>
+      <p id="confirmation-message">We’re waiting for Stripe to confirm your payment.</p>
+      <div id="confirmation-details" hidden><ul id="confirmation-items"></ul><strong class="confirmation-total" id="confirmation-total"></strong></div>
+      <a class="button button-pink" href="/">Back to shop <span>↗</span></a>
+    </main>
+    <script src="/order-confirmation.js"></script>
+  </body>
+</html>

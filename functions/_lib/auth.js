@@ -2,7 +2,7 @@ export async function getSession(request, env) {
   const cookie = request.headers.get("Cookie") || "";
   const token = cookie.match(/ah_session=([^;]+)/)?.[1];
   if (!token || !env.DB) return null;
-  return env.DB.prepare("SELECT email FROM sessions WHERE token = ? AND expires_at > ?")
+  return env.DB.prepare("SELECT token, email, checkout_test FROM sessions WHERE token = ? AND expires_at > ?")
     .bind(token, Date.now()).first();
 }
 
