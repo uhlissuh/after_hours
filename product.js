@@ -23,6 +23,15 @@ function renderBag(){
   if(bag.length)fetch("/api/shipping-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:bag.map(item=>({id:item.id,quantity:item.qty}))})}).then(async response=>{if(!response.ok)throw new Error(await response.text());return response.json()}).then(quote=>{if(version!==quoteVersion)return;$("#bag-shipping").textContent="$"+(quote.shippingCents/100).toFixed(2);$("#bag-total").textContent="$"+(quote.totalCents/100).toFixed(2)}).catch(()=>{if(version!==quoteVersion)return;$("#bag-shipping").textContent="Calculated at checkout";$("#bag-total").textContent="—"});
 }
 
+function updateAddButton(product){
+  const button=$("#product-detail [data-add]");
+  if(!button)return;
+  const inBag=bag.find(item=>String(item.id)===String(product.id));
+  const remaining=Number(product.stock)-Number(inBag?.qty||0);
+  button.disabled=remaining<=0;
+  button.innerHTML=Number(product.stock)<=0?"Sold out":remaining<=0?"All available in bag":'Add to bag <span>+</span>';
+}
+
 async function loadProduct(){
   const id=new URLSearchParams(location.search).get("id");
   const response=await fetch("/api/products");
@@ -34,6 +43,15 @@ async function loadProduct(){
   document.title=`${product.name} · After Hours Crafts`;
   const photos=Array.isArray(product.photos)?product.photos:[];
   $("#product-detail").innerHTML=`<article class="product-detail"><div class="product-gallery">${photos.length?`<div class="product-gallery-main" data-index="0"><img src="${escapeHtml(photos[0])}" alt="${escapeHtml(product.name)}" />${photos.length>1?`<button class="gallery-button prev" data-direction="-1" aria-label="Previous photo">←</button><button class="gallery-button next" data-direction="1" aria-label="Next photo">→</button>`:""}</div><div class="gallery-thumbs">${photos.map((photo,index)=>`<button class="${index===0?"active":""}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${escapeHtml(photo)}" alt="" /></button>`).join("")}</div>`:`<div class="product-gallery-main"></div>`}</div><div class="product-copy"><p class="eyebrow">${escapeHtml(product.category)}</p><h1>${escapeHtml(product.name)}</h1><p class="product-price">$${product.price}</p>${product.description?`<p class="product-long-description">${escapeHtml(product.description)}</p>`:""}<p class="stock-note">${product.stock>0?`${product.stock} available`:"Currently sold out"}</p><button class="button button-pink" data-add="${escapeHtml(product.id)}" ${product.stock>0?"":"disabled"}>Add to bag <span>+</span></button></div></article>`;
+  const inBag=bag.find(item=>String(item.id)===id);
+  if(inBag && Number(inBag.qty)>Number(product.stock)){
+    inBag.qty=Math.max(0,Number(product.stock));
+    bag=bag.filter(item=>item.qty>0);
+    localStorage.setItem("ah-bag",JSON.stringify(bag));
+    renderBag();
+    toast("Your bag was updated to match current availability.");
+  }
+  updateAddButton(product);
 }
 
 function showMissing(){
@@ -62,14 +80,18 @@ document.addEventListener("click",event=>{
   }
   const add=event.target.closest("[data-add]");
   if(add){
-    const product=products.find(item=>item.id==add.dataset.add),found=bag.find(item=>item.id==product.id);
+    const product=products.find(item=>String(item.id)===add.dataset.add);
+    if(!product)return;
+    const found=bag.find(item=>String(item.id)===String(product.id));
+    if(Number(found?.qty||0)>=Number(product.stock)){toast("No more of this item are available.");updateAddButton(product);return}
     found?found.qty++:bag.push({...product,qty:1});
     localStorage.setItem("ah-bag",JSON.stringify(bag));
     renderBag();
+    updateAddButton(product);
     toast(`${product.name} added to your bag`);
   }
   const remove=event.target.closest("[data-remove]");
-  if(remove){bag=bag.filter(item=>item.id!=remove.dataset.remove);localStorage.setItem("ah-bag",JSON.stringify(bag));renderBag()}
+  if(remove){bag=bag.filter(item=>item.id!=remove.dataset.remove);localStorage.setItem("ah-bag",JSON.stringify(bag));renderBag();const product=products.find(item=>String(item.id)===remove.dataset.remove);if(product)updateAddButton(product)}
   if(event.target.closest("#bag-btn")){$("#bag-panel").classList.add("open");document.body.style.overflow="hidden"}
   if(event.target.closest(".close-panel")||event.target.classList.contains("overlay")){$("#bag-panel").classList.remove("open");document.body.style.overflow=""}
   if(event.target.closest(".menu-toggle"))$(".site-header nav")?.classList.toggle("open");
