@@ -1,3 +1,9 @@
+export const ADMIN_EMAILS = new Set(["alissasobo@gmail.com", "maxbrunsfeld@gmail.com"]);
+
+export function isAdminEmail(email) {
+  return typeof email === "string" && ADMIN_EMAILS.has(email.toLowerCase());
+}
+
 export async function getSession(request, env) {
   const cookie = request.headers.get("Cookie") || "";
   const token = cookie.match(/ah_session=([^;]+)/)?.[1];

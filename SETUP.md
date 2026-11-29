@@ -1,6 +1,6 @@
 # After Hours Crafts owner setup
 
-The public site can remain on the free Cloudflare Pages URL. The private inventory dashboard is at `/admin/` and uses Google sign-in restricted to `alissasobo@gmail.com`.
+The public site can remain on the free Cloudflare Pages URL. The private inventory dashboard is at `/admin/` and uses Google sign-in restricted to `alissasobo@gmail.com` and `maxbrunsfeld@gmail.com`.
 
 ## 1. Create the D1 database
 
@@ -30,7 +30,7 @@ In [Google Cloud Console](https://console.cloud.google.com/):
    - `GOOGLE_CLIENT_ID`
    - `GOOGLE_CLIENT_SECRET`
 
-The code only permits `alissasobo@gmail.com` after Google returns the profile.
+The code only permits `alissasobo@gmail.com` and `maxbrunsfeld@gmail.com` after Google returns the profile.
 
 ## 3. Create the photo bucket
 
