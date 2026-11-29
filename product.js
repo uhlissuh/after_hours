@@ -2,6 +2,7 @@ let products=[];
 let bag=JSON.parse(localStorage.getItem("ah-bag")||"[]");
 const $=selector=>document.querySelector(selector);
 let quoteVersion=0;
+let toastTimeout;
 
 function escapeHtml(value){
   return String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
@@ -11,12 +12,13 @@ function toast(message){
   const target=$("#toast");
   target.textContent=message;
   target.classList.add("show");
-  setTimeout(()=>target.classList.remove("show"),2600);
+  clearTimeout(toastTimeout);
+  toastTimeout=setTimeout(()=>target.classList.remove("show"),4000);
 }
 
 function renderBag(){
   $("#bag-count").textContent=bag.reduce((sum,item)=>sum+item.qty,0);
-  $("#bag-items").innerHTML=bag.length?bag.map(item=>{const photo=Array.isArray(item.photos)?item.photos[0]:null;return `<div class="bag-item">${photo?`<img class="bag-item-image" src="${escapeHtml(photo)}" alt="" />`:`<span class="bag-item-image bag-item-placeholder"></span>`}<div class="bag-item-copy">${escapeHtml(item.name)}<small>$${item.price} × ${item.qty}</small></div><button class="remove-item" data-remove="${escapeHtml(item.id)}">Remove</button></div>`}).join(""):`<p class="fine-print">Your bag is waiting for something special.</p>`;
+  $("#bag-items").innerHTML=bag.length?bag.map(item=>{const photo=Array.isArray(item.photos)?item.photos[0]:null;return `<div class="bag-item">${photo?`<img class="bag-item-image" src="${escapeHtml(photo)}" alt="" />`:`<span class="bag-item-image bag-item-placeholder"></span>`}<div class="bag-item-copy">${escapeHtml(item.name)}<small>$${item.price} × ${item.qty}</small></div><button class="remove-item" data-remove="${escapeHtml(item.id)}">Remove</button></div>`}).join(""):`<p class="fine-print">Your cart is empty.</p>`;
   const version=++quoteVersion;
   $("#bag-total").textContent=bag.length?"Calculating…":"$0";
   $("#bag-shipping").textContent=bag.length?"Calculating…":"—";
@@ -88,7 +90,7 @@ document.addEventListener("click",event=>{
     localStorage.setItem("ah-bag",JSON.stringify(bag));
     renderBag();
     updateAddButton(product);
-    toast(`${product.name} added to your bag`);
+    toast(`✓ ${product.name} added to your bag`);
   }
   const remove=event.target.closest("[data-remove]");
   if(remove){bag=bag.filter(item=>item.id!=remove.dataset.remove);localStorage.setItem("ah-bag",JSON.stringify(bag));renderBag();const product=products.find(item=>String(item.id)===remove.dataset.remove);if(product)updateAddButton(product)}

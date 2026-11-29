@@ -10,12 +10,6 @@ CREATE TABLE IF NOT EXISTS products (
   photos TEXT NOT NULL DEFAULT '[]'
 );
 
-INSERT OR IGNORE INTO products (id,name,category,price,stock,color,tilt) VALUES
-('1','Patchwork market tote','accessories',48,8,'#ef725f','-8deg'),
-('2','Sunday table runner','home-decor',62,4,'#5267d6','9deg'),
-('3','Pocket-sized pincushion','accessories',18,12,'#dce64b','-3deg'),
-('4','The everyday bucket hat','clothing',54,6,'#c98f70','8deg');
-
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
   email TEXT NOT NULL,
