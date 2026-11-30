@@ -1,6 +1,8 @@
 import { priceCart } from "../_lib/cart.js";
 import { getSession } from "../_lib/auth.js";
 import { LIVE_CHECKOUT_ENABLED } from "../_lib/stripe-mode.js";
+import { closePendingOrder } from "../_lib/reservations.js";
+import { reconcileReservations } from "../_lib/reconcile-reservations.js";
 
 function stripeErrorMessage(payload) {
   return payload?.error?.message || "Stripe could not start checkout";
@@ -19,6 +21,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   const payload = await request.json().catch(() => null);
+  if (stripeMode === "live" && Array.isArray(payload?.items)) {
+    await reconcileReservations(env.DB, stripeKey, payload.items.map(item => item?.id).filter(Boolean));
+  }
   let cart;
   try {
     cart = await priceCart(payload?.items, env.DB);
@@ -28,13 +33,23 @@ export async function onRequestPost({ request, env }) {
 
   const orderId = crypto.randomUUID();
   const { products, subtotalCents, shippingCents } = cart;
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO orders (id, status, subtotal_cents, created_at, stripe_mode) VALUES (?, 'pending', ?, ?, ?)")
-      .bind(orderId, subtotalCents, Date.now(), stripeMode),
-    ...products.map(product => env.DB.prepare(
-      "INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?)"
-    ).bind(orderId, product.id, product.name, product.unitPriceCents, product.quantity))
-  ]);
+  // Stripe Checkout sessions may expire no earlier than 30 minutes.
+  const expiresAt = Math.floor(Date.now() / 1000) + 31 * 60;
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO orders (id, status, subtotal_cents, created_at, stripe_mode, stock_reserved, reservation_expires_at)
+         VALUES (?, 'pending', ?, ?, ?, ?, ?)`
+      ).bind(orderId, subtotalCents, Date.now(), stripeMode, stripeMode === "live" ? 1 : 0,
+        stripeMode === "live" ? expiresAt * 1000 : null),
+      ...products.map(product => env.DB.prepare(
+        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?)"
+      ).bind(orderId, product.id, product.name, product.unitPriceCents, product.quantity))
+    ]);
+  } catch (error) {
+    if (!String(error?.message).includes("Insufficient stock")) throw error;
+    return new Response("An item in your bag is no longer available. Please refresh and try again.", { status: 409 });
+  }
 
   const origin = new URL(request.url).origin;
   const form = new URLSearchParams();
@@ -43,6 +58,7 @@ export async function onRequestPost({ request, env }) {
   form.set("cancel_url", `${origin}/?checkout=cancel`);
   form.set("shipping_address_collection[allowed_countries][0]", "US");
   form.set("metadata[order_id]", orderId);
+  form.set("expires_at", String(expiresAt));
   form.set("shipping_options[0][shipping_rate_data][type]", "fixed_amount");
   form.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", String(shippingCents));
   form.set("shipping_options[0][shipping_rate_data][fixed_amount][currency]", "usd");
@@ -54,20 +70,23 @@ export async function onRequestPost({ request, env }) {
     form.set(`line_items[${index}][quantity]`, String(product.quantity));
   });
 
-  const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${stripeKey}`,
-      "content-type": "application/x-www-form-urlencoded"
-    },
-    body: form
-  });
-  const session = await stripeResponse.json();
-  if (!stripeResponse.ok) {
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM order_items WHERE order_id = ?").bind(orderId),
-      env.DB.prepare("DELETE FROM orders WHERE id = ?").bind(orderId)
-    ]);
+  let stripeResponse, session;
+  try {
+    stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${stripeKey}`,
+        "content-type": "application/x-www-form-urlencoded"
+      },
+      body: form
+    });
+    session = await stripeResponse.json();
+  } catch {
+    await closePendingOrder(env.DB, orderId, stripeMode, "failed");
+    return new Response("Stripe could not start checkout", { status: 502 });
+  }
+  if (!stripeResponse.ok || !session.url || !session.id) {
+    await closePendingOrder(env.DB, orderId, stripeMode, "failed");
     return new Response(stripeErrorMessage(session), { status: 502 });
   }
 

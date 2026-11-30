@@ -1,3 +1,5 @@
+import { closePendingOrder, recordPaidOrder } from "./reservations.js";
+
 function hex(buffer) {
   return [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -59,54 +61,12 @@ export async function handleStripeWebhook({ request, env }, stripeMode) {
 
   if (unsuccessful) {
     const status = event.type === "checkout.session.expired" ? "expired" : "failed";
-    await env.DB.prepare(
-      "UPDATE orders SET status = ? WHERE id = ? AND stripe_mode = ? AND status = 'pending'"
-    ).bind(status, orderId, stripeMode).run();
+    await closePendingOrder(env.DB, orderId, stripeMode, status);
     return Response.json({ received: true });
   }
   if (session.payment_status !== "paid") return Response.json({ received: true });
 
-  const shipping = session.collected_information?.shipping_details || session.shipping_details;
-  const address = shipping?.address || session.customer_details?.address || {};
-  const updated = await env.DB.prepare(
-    `UPDATE orders SET
-      status = 'paid',
-      stripe_session_id = ?,
-      stripe_payment_intent_id = ?,
-      customer_name = ?,
-      customer_email = ?,
-      address_line1 = ?,
-      address_line2 = ?,
-      address_city = ?,
-      address_state = ?,
-      address_postal_code = ?,
-      address_country = ?,
-      total_cents = ?,
-      paid_at = ?
-    WHERE id = ? AND stripe_mode = ? AND status = 'pending'`
-  ).bind(
-    session.id,
-    session.payment_intent || null,
-    shipping?.name || session.customer_details?.name || "",
-    session.customer_details?.email || session.customer_email || "",
-    address.line1 || "",
-    address.line2 || "",
-    address.city || "",
-    address.state || "",
-    address.postal_code || "",
-    address.country || "US",
-    session.amount_total,
-    Date.now(),
-    orderId,
-    stripeMode
-  ).run();
-
-  if (updated.meta.changes && stripeMode === "live") {
-    const items = await env.DB.prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ?").bind(orderId).all();
-    await env.DB.batch(items.results.map(item =>
-      env.DB.prepare("UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?").bind(item.quantity, item.product_id)
-    ));
-  }
+  await recordPaidOrder(env.DB, orderId, stripeMode, session);
 
   return Response.json({ received: true });
 }

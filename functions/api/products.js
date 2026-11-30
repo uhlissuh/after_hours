@@ -1,4 +1,5 @@
 import { getSession } from "../_lib/auth.js";
+import { reconcileReservations } from "../_lib/reconcile-reservations.js";
 
 const PRODUCT_CATEGORIES = new Set(["accessories", "clothing", "home-decor"]);
 
@@ -25,6 +26,7 @@ export async function onRequestGet({ request, env }) {
   if (new URL(request.url).searchParams.get("admin") === "1" && !session) {
     return new Response("Unauthorized", { status: 401 });
   }
+  await reconcileReservations(env.DB, env.STRIPE_LIVE_SECRET_KEY);
   const result = await env.DB.prepare("SELECT * FROM products ORDER BY id").all();
   return Response.json(result.results.map(product => ({ ...product, photos: JSON.parse(product.photos || "[]") })));
 }

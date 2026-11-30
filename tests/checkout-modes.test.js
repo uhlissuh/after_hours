@@ -85,8 +85,29 @@ test("sandbox checkout uses only sandbox credentials and charges shipping once",
     assert.equal(new URLSearchParams(sent.body).get("shipping_options[0][shipping_rate_data][fixed_amount][amount]"), "900");
     assert.equal(new URLSearchParams(sent.body).get("success_url"),
       `${origin}/order-confirmation.html?session_id={CHECKOUT_SESSION_ID}`);
+    const expiresAt = Number(new URLSearchParams(sent.body).get("expires_at"));
+    assert.ok(expiresAt > Date.now() / 1000 + 30 * 60);
     assert.ok(env.DB.statements.some(statement => statement.sql.includes("INSERT INTO orders") &&
       statement.values.includes("sandbox")));
+    assert.ok(env.DB.statements.some(statement => statement.sql.includes("INSERT INTO orders") &&
+      statement.values.includes(0)));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Stripe session creation failure closes the pending sandbox order", async () => {
+  const env = { DB: database({ checkoutTest: 1 }), STRIPE_SANDBOX_SECRET_KEY: "sk_test_example" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ error: { message: "Stripe unavailable" } }, { status: 503 });
+  try {
+    const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+      method: "POST", headers: { cookie: "ah_session=owner" }, body: item
+    }), env });
+    assert.equal(response.status, 502);
+    assert.ok(env.DB.statements.some(statement => statement.sql.includes("UPDATE orders SET status") &&
+      statement.values[0] === "failed"));
+    assert.ok(!env.DB.statements.some(statement => statement.sql.includes("DELETE FROM orders")));
   } finally {
     globalThis.fetch = originalFetch;
   }
