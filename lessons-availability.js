@@ -1,7 +1,13 @@
 const classAvailability = document.querySelector("#class-availability");
 const signupLink = document.querySelector("#class-signup");
 window.watchWorkshopAvailability((seats, registrationOpen) => {
-  if (signupLink) signupLink.hidden = !registrationOpen;
+  if (signupLink) {
+    // Gray out the button until registration opens; keep it visible.
+    signupLink.classList.toggle("is-disabled", !registrationOpen);
+    signupLink.setAttribute("aria-disabled", String(!registrationOpen));
+    if (registrationOpen) signupLink.href = signupLink.dataset.href;
+    else signupLink.removeAttribute("href");
+  }
   classAvailability.textContent = !registrationOpen
     ? "Registration coming soon"
     : seats === null

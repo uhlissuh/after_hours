@@ -70,3 +70,4 @@
 .admin-auth-loading[hidden]{display:none}
 .admin-footer{padding:24px 6%;border-top:1px solid var(--line);text-align:center;font:11px "DM Mono",monospace}
 .admin-footer a{border-bottom:1px solid var(--hot);padding-bottom:5px}
+.button.is-disabled{background:#ddd6d1;color:#958b86;cursor:not-allowed;pointer-events:none}

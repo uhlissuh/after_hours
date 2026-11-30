@@ -23,10 +23,12 @@ async function beginCheckout(){
     location.href=(await response.json()).url;
   }catch(error){toast(error.message||"Checkout could not be opened.");button.disabled=false;button.innerHTML=label}
 }
+// Keep similar items (e.g. every "Mini Backpack- …") next to each other.
+function groupProducts(list){const base=p=>String(p.name).split("-")[0].trim().toLowerCase();return [...list].sort((a,b)=>base(a).localeCompare(base(b))||String(a.name).localeCompare(String(b.name)))}
 renderProducts();renderBag();
 fetch("/api/products").then(response=>response.ok?response.json():Promise.reject()).then(data=>{
   if(!Array.isArray(data))throw new Error("Invalid product response");
-  products=data;shopStatus=data.length?"ready":"unavailable";
+  products=groupProducts(data);shopStatus=data.length?"ready":"unavailable";
   renderProducts($(".filter.active")?.dataset.filter||"all");
 }).catch(()=>{shopStatus="unavailable";renderProducts($(".filter.active")?.dataset.filter||"all")});
 document.addEventListener("click",event=>{
