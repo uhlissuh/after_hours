@@ -10,15 +10,14 @@ function stripeErrorMessage(payload) {
 
 export async function onRequestPost({ request, env }) {
   const ownerSession = await getSession(request, env);
-  if (!ownerSession || !isAdminEmail(ownerSession.email)) {
-    return new Response("Only signed-in admins can checkout.", { status: 401 });
-  }
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return new Response("Forbidden", { status: 403 });
   }
-  const stripeMode = ownerSession.checkout_test ? "sandbox" : "live";
+  // Only approved admins can opt into test mode; everyone else uses live checkout.
+  const stripeMode = ownerSession && isAdminEmail(ownerSession.email) && ownerSession.checkout_test
+    ? "sandbox" : "live";
   if (stripeMode === "live" && !LIVE_CHECKOUT_ENABLED) {
-    return new Response("Live checkout is not available yet. Only the owner can use sandbox checkout.", { status: 503 });
+    return new Response("Live checkout is not available yet.", { status: 503 });
   }
   const stripeKey = stripeMode === "sandbox" ? env.STRIPE_SANDBOX_SECRET_KEY : env.STRIPE_LIVE_SECRET_KEY;
   if (!stripeKey) return new Response(`${stripeMode} checkout has not been configured yet`, { status: 503 });

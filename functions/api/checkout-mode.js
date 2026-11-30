@@ -3,11 +3,12 @@ import { LIVE_CHECKOUT_ENABLED } from "../_lib/stripe-mode.js";
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
-  const canCheckout = Boolean(session && isAdminEmail(session.email));
+  const isAdmin = Boolean(session && isAdminEmail(session.email));
   return Response.json({
-    testMode: canCheckout && Boolean(session.checkout_test),
-    liveEnabled: canCheckout && LIVE_CHECKOUT_ENABLED,
-    canCheckout
+    testMode: isAdmin && Boolean(session.checkout_test),
+    liveEnabled: LIVE_CHECKOUT_ENABLED,
+    canCheckout: LIVE_CHECKOUT_ENABLED || isAdmin,
+    isAdmin
   });
 }
 
@@ -21,5 +22,6 @@ export async function onRequestPost({ request, env }) {
   if (typeof payload?.testMode !== "boolean") return new Response("Invalid mode", { status: 400 });
   await env.DB.prepare("UPDATE sessions SET checkout_test = ? WHERE token = ?")
     .bind(payload.testMode ? 1 : 0, session.token).run();
-  return Response.json({ testMode: payload.testMode, liveEnabled: LIVE_CHECKOUT_ENABLED, canCheckout: true });
+  return Response.json({ testMode: payload.testMode, liveEnabled: LIVE_CHECKOUT_ENABLED,
+    canCheckout: true, isAdmin: true });
 }

@@ -64,7 +64,7 @@ The script uses the Cloudflare account authorized by `npx wrangler login`, shows
 
 ## 5. Connect Stripe Checkout
 
-Stripe Checkout collects a US shipping address and adds one shipping charge to each order. Checkout (sandbox or live) is available **only to signed-in approved admins**. Sandbox mode is per admin session; an admin with sandbox unchecked can make a real purchase, while visitors cannot start checkout.
+Stripe Checkout collects a US shipping address and adds one shipping charge to each order. Live checkout is available to visitors. Only signed-in approved admins can opt into sandbox mode for their own session; with sandbox unchecked, their purchases are real.
 
 1. Create a [general sandbox](https://docs.stripe.com/sandboxes) in Stripe and open it. Under API keys, copy its `sk_test_...` secret key.
 2. In the Cloudflare Pages project, open **Settings → Variables and Secrets**. Add these **encrypted** secrets for Production:
@@ -82,7 +82,7 @@ Stripe Checkout collects a US shipping address and adds one shipping charge to e
    `https://after-hours-crafts.pages.dev/api/stripe/webhook`
 
 6. Put its **different** `whsec_...` secret in `STRIPE_LIVE_WEBHOOK_SECRET`. Stripe API keys and webhook signing secrets are not interchangeable.
-7. Redeploy after setting the secrets. Sign in at `/admin/`, select **Use Stripe sandbox in this signed-in browser**, and open the shop in the *same browser*. A banner marks sandbox checkout. With the checkbox off, approved admins see a clear live-checkout banner; public visitors cannot start either checkout mode.
+7. Redeploy after setting the secrets. Sign in at `/admin/`, select **Use Stripe sandbox in this signed-in browser**, and open the shop in the *same browser*. A banner marks sandbox checkout. With the checkbox off, approved admins see a clear live-checkout banner; public visitors always use live checkout.
 
 For local testing, add `STRIPE_SANDBOX_SECRET_KEY=sk_test_...` to `.dev.vars` (which is ignored by Git), then run `./scripts/start-local.sh --stripe`. This starts the project-installed Stripe CLI with the same sandbox key, forwards the four sandbox events to localhost, and passes its temporary `whsec_...` signing secret to Wrangler as a local binding without writing it to a file. Press Ctrl+C to stop both processes. The Stripe CLI signing secret differs from the Dashboard webhook endpoint secret; do not put the Dashboard secret in `.dev.vars` when using `--stripe`. Plain `./scripts/start-local.sh` runs without Stripe CLI.
 

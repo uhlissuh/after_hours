@@ -20,22 +20,24 @@ async function checkoutUi(mode) {
   return { button, banner };
 }
 
-test("public visitors see no usable checkout control", async () => {
+test("public visitors can use live checkout after the mode response loads", async () => {
   for (const page of ["index.html", "product.html"]) {
     const html = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
     assert.match(html, /id="checkout-btn" disabled/);
   }
-  const { button, banner } = await checkoutUi({ testMode: false, liveEnabled: false, canCheckout: false });
-  assert.equal(button.disabled, true);
-  assert.match(button.innerHTML, /admin checkout only/);
+  const { button, banner } = await checkoutUi({
+    testMode: false, liveEnabled: true, canCheckout: true, isAdmin: false
+  });
+  assert.equal(button.disabled, false);
+  assert.match(button.innerHTML, /^checkout /);
   assert.equal(banner.hidden, true);
 });
 
 test("admins see a distinct warning for sandbox and live checkout", async () => {
-  const sandbox = await checkoutUi({ testMode: true, liveEnabled: true, canCheckout: true });
+  const sandbox = await checkoutUi({ testMode: true, liveEnabled: true, canCheckout: true, isAdmin: true });
   assert.equal(sandbox.button.disabled, false);
   assert.match(sandbox.banner.textContent, /SANDBOX/);
-  const live = await checkoutUi({ testMode: false, liveEnabled: true, canCheckout: true });
+  const live = await checkoutUi({ testMode: false, liveEnabled: true, canCheckout: true, isAdmin: true });
   assert.equal(live.button.disabled, false);
   assert.match(live.button.innerHTML, /live admin checkout/);
   assert.match(live.banner.textContent, /real charge/);

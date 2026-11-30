@@ -1,2 +1,2 @@
-// Live charges require an approved, signed-in admin; the public cannot checkout.
+// Live charges are enabled for visitors; only admins can select sandbox mode.
 export const LIVE_CHECKOUT_ENABLED = true;

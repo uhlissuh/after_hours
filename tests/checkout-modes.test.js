@@ -41,32 +41,59 @@ const origin = "https://after-hours-crafts.pages.dev";
 const ownerHeaders = { cookie: "ah_session=owner", origin };
 const item = JSON.stringify({ items: [{ id: "bag", quantity: 1 }] });
 
-test("public visitors cannot enable sandbox or start checkout", async () => {
-  const env = { DB: database(), STRIPE_LIVE_SECRET_KEY: "sk_live_example" };
+test("public visitors can checkout live but cannot enable sandbox", async () => {
+  const env = { DB: database(), STRIPE_LIVE_SECRET_KEY: "rk_live_example" };
   const mode = await getMode({ request: new Request(`${origin}/api/checkout-mode`), env });
-  assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: false, canCheckout: false });
+  assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: true, canCheckout: true, isAdmin: false });
   const toggle = await setMode({ request: new Request(`${origin}/api/checkout-mode`, {
     method: "POST", headers: { origin }, body: '{"testMode":true}'
   }), env });
   assert.equal(toggle.status, 401);
-  const payment = await checkout({ request: new Request(`${origin}/api/checkout`, {
-    method: "POST", body: item
-  }), env });
-  assert.equal(payment.status, 401);
-  assert.equal(env.DB.statements.length, 0);
+  const originalFetch = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (_url, options) => {
+    sent = options;
+    return Response.json({ id: "cs_live_visitor", url: "https://checkout.stripe.com/live", livemode: true });
+  };
+  try {
+    const payment = await checkout({ request: new Request(`${origin}/api/checkout`, {
+      method: "POST", headers: { origin }, body: item
+    }), env });
+    assert.equal(payment.status, 200);
+    assert.equal((await payment.json()).url, "https://checkout.stripe.com/live");
+    assert.equal(sent.headers.authorization, "Bearer rk_live_example");
+    assert.ok(env.DB.statements.some(statement => statement.sql.includes("INSERT INTO orders") &&
+      statement.values.includes("live") && statement.values.includes(1)));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
-test("an unapproved session cannot start either checkout mode", async () => {
+test("an unapproved session cannot turn public checkout into sandbox checkout", async () => {
   for (const checkoutTest of [0, 1]) {
     const env = { DB: database({ checkoutTest, email: "not-admin@example.com" }),
       STRIPE_LIVE_SECRET_KEY: "rk_live_example", STRIPE_SANDBOX_SECRET_KEY: "sk_test_example" };
     const mode = await getMode({ request: new Request(`${origin}/api/checkout-mode`, { headers: ownerHeaders }), env });
-    assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: false, canCheckout: false });
-    const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
-      method: "POST", headers: ownerHeaders, body: item
+    assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: true, canCheckout: true, isAdmin: false });
+    const toggle = await setMode({ request: new Request(`${origin}/api/checkout-mode`, {
+      method: "POST", headers: ownerHeaders, body: '{"testMode":true}'
     }), env });
-    assert.equal(response.status, 401);
-    assert.equal(env.DB.statements.length, 0);
+    assert.equal(toggle.status, 401);
+    const originalFetch = globalThis.fetch;
+    let sent;
+    globalThis.fetch = async (_url, options) => {
+      sent = options;
+      return Response.json({ id: "cs_live_visitor", url: "https://checkout.stripe.com/live", livemode: true });
+    };
+    try {
+      const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+        method: "POST", headers: ownerHeaders, body: item
+      }), env });
+      assert.equal(response.status, 200);
+      assert.equal(sent.headers.authorization, "Bearer rk_live_example");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   }
 });
 
@@ -75,7 +102,9 @@ test("admin-only sandbox toggle applies to the owner's session", async () => {
   const request = new Request(`${origin}/api/checkout-mode`, {
     method: "POST", headers: ownerHeaders, body: '{"testMode":true}'
   });
-  assert.deepEqual(await (await setMode({ request, env })).json(), { testMode: true, liveEnabled: true, canCheckout: true });
+  assert.deepEqual(await (await setMode({ request, env })).json(), {
+    testMode: true, liveEnabled: true, canCheckout: true, isAdmin: true
+  });
   assert.equal((await (await getMode({ request: new Request(`${origin}/api/checkout-mode`, {
     headers: { cookie: "ah_session=owner" }
   }), env })).json()).testMode, true);
