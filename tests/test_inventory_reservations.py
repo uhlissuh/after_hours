@@ -85,6 +85,10 @@ class InventoryReservations(unittest.TestCase):
         self.close("sandbox", "expired")
         self.assertEqual(self.stock("b"), 1)
 
+    def test_product_dimensions_default_empty_for_existing_products(self):
+        dimensions = self.db.execute("SELECT dimensions FROM products WHERE id = 'a'").fetchone()[0]
+        self.assertEqual(dimensions, "")
+
 
 if __name__ == "__main__":
     unittest.main()

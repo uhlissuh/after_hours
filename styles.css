@@ -12,6 +12,8 @@
 .class-card--text .class-copy{padding:55px 8%}
 .workshop-lead{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:25px;align-items:start;width:100%}
 .workshop-lead img{display:block;width:100%;height:auto}
+.workshop-age{display:inline-block;padding:9px 12px;background:var(--rose);color:var(--ink);font:600 14px/1.3 "DM Mono",monospace;letter-spacing:.05em;margin-bottom:18px}
+.class-availability{font:600 13px/1.5 "DM Mono",monospace;color:var(--hot);margin:18px 0 0}
 @media(max-width:500px){.workshop-lead{grid-template-columns:1fr}.workshop-lead img{width:160px}}
 .classes-section h1{font:500 clamp(38px,5vw,65px)/.98 "Playfair Display",serif;letter-spacing:-.05em;margin:0}
 .classes-section h1 em{color:var(--hot);font-style:italic}
@@ -36,6 +38,28 @@
 @media(min-width:761px){.footer-bottom{font-size:12px;line-height:1.5}}
 .admin-header .logo .admin-word{color:var(--hot);font:700 13px "DM Mono",monospace;letter-spacing:.05em;margin-left:3px;text-transform:uppercase}
 .site-header.admin-header nav[hidden]{display:none}
+.workshop-signup{max-width:850px;margin:0 auto;padding:70px 7% 110px}
+.workshop-signup-card{background:var(--paper);padding:clamp(25px,6vw,55px);margin-top:35px}
+.workshop-signup-card h1{font:500 clamp(38px,6vw,62px)/1 "Playfair Display",serif;letter-spacing:-.04em;margin:0 0 20px}
+.workshop-signup-card h1 em{color:var(--hot)}
+.workshop-signup-card>p:not(.eyebrow){color:var(--muted);line-height:1.6}
+.workshop-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:35px 0}
+.workshop-form-grid label{display:flex;flex-direction:column;gap:8px;font:11px "DM Mono",monospace}
+.workshop-form-grid small{font:11px "DM Sans",sans-serif;color:var(--muted)}
+.workshop-form-grid .wide{grid-column:1/-1}
+.workshop-form-grid input,.workshop-form-grid textarea{width:100%;border:1px solid var(--line);background:var(--cream);color:var(--ink);padding:12px;outline-color:var(--hot)}
+.workshop-form-grid textarea{min-height:95px;resize:vertical}
+.workshop-fabric-check{display:flex;gap:12px;align-items:flex-start;line-height:1.5}
+.workshop-fabric-check input{flex:none;width:18px;height:18px;accent-color:var(--hot)}
+.workshop-supply-tip{font-size:13px;line-height:1.6;color:var(--muted)}
+.workshop-supply-tip a{text-decoration:underline;color:var(--ink)}
+#workshop-error{color:#a4382d}
+@media(max-width:580px){.workshop-form-grid{grid-template-columns:1fr}.workshop-form-grid .wide{grid-column:auto}}
+.workshop-admin-title{font:500 30px "Playfair Display",serif;margin:55px 0 0}
+.workshop-registration{display:grid;grid-template-columns:1fr 1fr;gap:25px;border-top:1px solid var(--line);padding:22px 0}
+.workshop-registration p{overflow-wrap:anywhere}
+@media(max-width:720px){.workshop-registration{grid-template-columns:1fr}}
+@media(max-width:520px){.site-header.admin-header nav{flex-wrap:wrap;row-gap:4px}}
 @media(max-width:760px){.site-header.admin-header nav{display:flex;position:static;flex-direction:row;gap:20px;padding:0;background:none;border:0}}
 @media(max-width:520px){.site-header.admin-header{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding-block:12px}.site-header.admin-header nav{width:100%}}
 #checkout-btn:disabled{opacity:.55;cursor:not-allowed}

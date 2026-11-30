@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../product.js", import.meta.url), "utf8");
 
-async function productPage(stock, savedBag = []) {
+async function productPage(stock, savedBag = [], dimensions = "") {
   const storage = new Map([["ah-bag", JSON.stringify(savedBag)]]);
   const node = () => ({ innerHTML: "", textContent: "", classList: { add() {}, remove() {} }, addEventListener() {} });
   const detail = node(), add = { dataset: { add: "bag" }, disabled: false, innerHTML: "" };
@@ -32,7 +32,7 @@ async function productPage(stock, savedBag = []) {
     location: { search: "?id=bag" },
     URLSearchParams,
     fetch: async url => url === "/api/products"
-      ? { ok: true, json: async () => [{ id: "bag", name: "Handmade bag", stock, category: "accessories", price: 29, photos: [] }] }
+      ? { ok: true, json: async () => [{ id: "bag", name: "Handmade bag", stock, category: "accessories", price: 29, photos: [], dimensions }] }
       : { ok: true, json: async () => ({ shippingCents: 900, totalCents: 3800 }) },
     setTimeout() { return 1; },
     clearTimeout() {}
@@ -79,4 +79,11 @@ test("sold-out products cannot be added, including from a stale bag", async () =
   assert.equal(page.add.disabled, true);
   page.click("add");
   assert.deepEqual(JSON.parse(page.storage.get("ah-bag")), []);
+});
+
+test("product details show dimensions when supplied and escape their contents", async () => {
+  const product = await productPage(1, [], '5 × 7 × 2 in <script>alert(1)</script>');
+  assert.match(product.elements.get("#product-detail").innerHTML, /<strong>Dimensions<\/strong> 5 × 7 × 2 in &lt;script&gt;/);
+  const withoutDimensions = await productPage(1);
+  assert.doesNotMatch(withoutDimensions.elements.get("#product-detail").innerHTML, /<strong>Dimensions<\/strong>/);
 });

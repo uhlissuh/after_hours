@@ -1,4 +1,5 @@
 import { closePendingOrder, recordPaidOrder } from "./reservations.js";
+import { closeEnrollment, payEnrollment } from "./workshop.js";
 
 function hex(buffer) {
   return [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -49,6 +50,27 @@ export async function handleStripeWebhook({ request, env }, stripeMode) {
   if (!successful && !unsuccessful) return Response.json({ received: true });
 
   const session = event.data.object;
+  const enrollmentId = session.metadata?.workshop_enrollment_id;
+  if (enrollmentId) {
+    const enrollment = await env.DB.prepare(
+      "SELECT status, stripe_session_id FROM workshop_enrollments WHERE id = ? AND stripe_mode = ?"
+    ).bind(enrollmentId, stripeMode).first();
+    if (!enrollment || enrollment.status !== "pending") return Response.json({ received: true });
+    if (enrollment.stripe_session_id && enrollment.stripe_session_id !== session.id) {
+      return new Response("Checkout session mismatch", { status: 400 });
+    }
+    if (!enrollment.stripe_session_id) {
+      // Stripe can deliver before the session ID is written. Retry the webhook.
+      return new Response("Registration checkout is still being created", { status: 503 });
+    }
+    if (unsuccessful) {
+      await closeEnrollment(env.DB, enrollmentId, stripeMode, session.id,
+        event.type === "checkout.session.expired" ? "expired" : "failed");
+    } else if (session.payment_status === "paid") {
+      await payEnrollment(env.DB, enrollmentId, stripeMode, session);
+    }
+    return Response.json({ received: true });
+  }
   const orderId = session.metadata?.order_id;
   if (!orderId) return Response.json({ received: true });
 

@@ -6,6 +6,7 @@ const PRODUCT_CATEGORIES = new Set(["accessories", "clothing", "home-decor"]);
 function isValidProduct(item) {
   return item?.name && PRODUCT_CATEGORIES.has(item.category) &&
     Number.isFinite(Number(item.price)) && Number.isFinite(Number(item.stock)) &&
+    (item.dimensions == null || (typeof item.dimensions === "string" && item.dimensions.length <= 200)) &&
     item.item_weight_oz !== "" && item.item_weight_oz != null &&
     Number.isFinite(Number(item.item_weight_oz)) && Number(item.item_weight_oz) > 0;
 }
@@ -45,8 +46,8 @@ export async function onRequestPost({ request, env }) {
     return new Response("Product name, category, price, stock, and a positive item weight are required", { status: 400 });
   }
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz)).run();
+  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz,dimensions) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz), (item.dimensions || "").trim()).run();
   return Response.json({ id }, { status: 201 });
 }
 
@@ -63,7 +64,7 @@ export async function onRequestPut({ request, env }) {
 
   const photos = Array.isArray(item.photos) ? item.photos : [];
   await env.DB.prepare(
-    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ? WHERE id = ?"
+    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ?, dimensions = ? WHERE id = ?"
   ).bind(
     item.name.trim(),
     item.category,
@@ -72,6 +73,7 @@ export async function onRequestPut({ request, env }) {
     item.description || "",
     JSON.stringify(photos),
     Number(item.item_weight_oz),
+    (item.dimensions || "").trim(),
     item.id
   ).run();
 

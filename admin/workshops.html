@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin · After Hours Crafts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .admin-card{background:var(--paper);padding:38px;box-shadow:0 8px 30px rgba(36,33,31,.08)}
+      .admin-card h1{font:500 52px/1 "Playfair Display",serif;margin:0 0 12px}
+      .admin-card h1 em{color:var(--hot);font-style:italic}
+      .admin-card p{color:var(--muted);line-height:1.5}
+      .login-box{max-width:420px;margin:60px auto;text-align:center}
+      .login-box .button{margin-top:24px}
+      .orders-list{margin-top:36px}
+      .order-label{font:10px "DM Mono",monospace;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+      .empty-orders{padding:35px 0;color:var(--muted)}
+      .workshop-registration a{text-decoration:underline}
+      @media(max-width:720px){.admin-card{padding:24px}.admin-card h1{font-size:42px}}
+    </style>
+  </head>
+  <body class="admin-page">
+    <header class="site-header admin-header"><a class="logo" href="/admin/"><span class="logo-symbol">☾<b>✦</b><i>✦</i></span><strong>after hours <span class="admin-word">ADMIN</span></strong></a><nav aria-label="Admin pages" hidden><a href="/admin/">Inventory</a><a href="/admin/orders.html">Purchases</a><a class="active" aria-current="page" href="/admin/workshops.html">Workshops</a></nav></header>
+    <div class="admin-wrap">
+      <section class="admin-card">
+        <div class="admin-auth-loading" id="auth-loading" role="status">Checking admin access…</div>
+        <div class="login-box" id="login-view" hidden><p class="eyebrow">Owner access</p><h1>Admin<br /><em>sign in.</em></h1><p>Sign in with an approved Google account to continue.</p><a class="button button-dark" href="/api/auth/google">Continue with Google <span>↗</span></a></div>
+        <div id="workshops-view" hidden>
+          <p class="eyebrow">Studio dashboard</p>
+          <h1>Workshop <em>registrations.</em></h1>
+          <p>Paid sign-ups for the January 25 pajama-pants class. Use the email link to send each family details yourself. Keep children's information private.</p>
+          <div class="orders-list" id="workshop-enrollments"></div>
+        </div>
+      </section>
+    </div>
+    <footer class="admin-footer"><a href="/">← Back to shop</a></footer>
+    <script src="/admin/auth-ui.js"></script>
+    <script>
+      const list=document.querySelector("#workshop-enrollments");
+      const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
+      async function load(){
+        try{
+          const response=await fetch("/api/workshop-enrollments?admin=1");
+          if(response.status===401){adminAccess.signedOut();return}
+          if(!response.ok)throw new Error("Could not load workshop registrations");
+          const registrations=await response.json();
+          list.innerHTML=registrations.length?registrations.map(item=>`<article class="workshop-registration">
+            <div><p class="order-label">${item.stripe_mode==="sandbox"?"Sandbox test — not a real spot":"Paid registration"}</p><strong>${escapeHtml(item.child_name)} · age ${escapeHtml(item.child_age)}</strong><p>Pronouns: ${escapeHtml(item.child_pronouns||"Not provided")}</p><p>Sewing experience: ${escapeHtml(item.sewing_experience)}</p>${item.additional_notes?`<p>Additional notes: ${escapeHtml(item.additional_notes)}</p>`:""}</div>
+            <div><p class="order-label">Parent or guardian</p><strong>${escapeHtml(item.parent_name)}</strong><p>${escapeHtml(item.parent_email)} · ${escapeHtml(item.parent_phone)}</p><p>Paid ${new Date(item.paid_at).toLocaleString()}</p><a class="text-link" href="mailto:${encodeURIComponent(item.parent_email)}?subject=${encodeURIComponent("Pajama pants workshop · January 25")}">Email parent ↗</a></div>
+          </article>`).join(""):'<p class="empty-orders">No paid workshop registrations yet.</p>';
+          document.title="Workshops · After Hours Crafts";
+          adminAccess.signedIn("#workshops-view");
+        }catch{adminAccess.failed()}
+      }
+      load();
+    </script>
+  </body>
+</html>

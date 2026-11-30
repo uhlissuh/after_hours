@@ -17,6 +17,7 @@ function database({ checkoutTest = 0, email = "alissasobo@gmail.com" } = {}) {
             async first() {
               if (sql.includes("FROM sessions")) return { token: "owner", email, checkout_test: checkoutTest };
               if (sql.includes("FROM products")) return { id: "bag", name: "Bag", price: 29, stock: 2, item_weight_oz: 1.6 };
+              if (sql.includes("FROM workshop_enrollments")) return { status: "pending", stripe_session_id: "cs_test_123" };
               if (sql.includes("FROM orders")) return { status: "pending", stripe_session_id: "cs_test_123" };
             },
             async all() { return { results: [{ product_id: "bag", quantity: 1 }] }; },
@@ -239,12 +240,13 @@ test("order confirmation waits for the webhook before confirming payment", async
   });
 });
 
-async function signedSandboxEvent(type, paymentStatus = "unpaid") {
+async function signedSandboxEvent(type, paymentStatus = "unpaid", metadata = { order_id: "order-1" }) {
   const secret = "whsec_example";
   const env = { DB: database(), STRIPE_SANDBOX_WEBHOOK_SECRET: secret };
   const body = JSON.stringify({ livemode: false, type,
-    data: { object: { id: "cs_test_123", metadata: { order_id: "order-1" },
-      payment_status: paymentStatus, amount_total: 3800, customer_details: { email: "buyer@example.com" } } } });
+    data: { object: { id: "cs_test_123", metadata,
+      payment_status: paymentStatus, amount_total: metadata.workshop_enrollment_id ? 10000 : 3800,
+      currency: "usd", customer_details: { email: "buyer@example.com" } } } });
   const timestamp = Math.floor(Date.now() / 1000);
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -278,4 +280,16 @@ test("failed and expired sessions close pending orders without changing inventor
       statement.values[0] === status));
     assert.ok(!statements.some(statement => statement.sql.includes("UPDATE products")));
   }
+});
+
+test("signed workshop webhooks mark a registration paid or release an expired spot", async () => {
+  const metadata = { workshop_enrollment_id: "registration-1" };
+  const paid = await signedSandboxEvent("checkout.session.completed", "paid", metadata);
+  assert.equal(paid.response.status, 200);
+  assert.ok(paid.statements.some(statement => statement.sql.includes("UPDATE workshop_enrollments SET status = 'paid'")));
+  assert.ok(!paid.statements.some(statement => statement.sql.includes("UPDATE orders")));
+  const expired = await signedSandboxEvent("checkout.session.expired", "unpaid", metadata);
+  assert.equal(expired.response.status, 200);
+  assert.ok(expired.statements.some(statement => statement.sql.includes("UPDATE workshop_enrollments SET status = ?")
+    && statement.values[0] === "expired"));
 });

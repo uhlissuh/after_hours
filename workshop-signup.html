@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pajama pants workshop · After Hours Crafts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="site-header"><a class="logo" href="/"><span class="logo-symbol">☾<b>✦</b><i>✦</i></span><strong>after hours crafts</strong></a><nav><a href="/">shop</a><a class="active" href="/lessons.html">lessons</a><a href="/campaigns.html">brand collaborations</a></nav></header>
+    <main class="workshop-signup">
+      <a class="text-link" href="/lessons.html">← Back to lessons</a>
+      <div class="workshop-signup-card">
+        <p class="eyebrow">No-school-day workshop · Monday, January 25, 2027 · 11 AM–3 PM</p>
+        <h1>Reserve a <em>sewing spot.</em></h1>
+        <p>For ages 9–12. $100 per student. At my home studio near Wilshire Park in Portland's Beaumont-Wilshire neighborhood.</p>
+        <p id="workshop-notice" role="status"></p>
+        <p id="workshop-availability" role="status">Checking available spots…</p>
+        <form id="workshop-form" hidden>
+          <div class="workshop-form-grid">
+            <label>Parent or guardian name<input name="parentName" maxlength="120" autocomplete="name" required /></label>
+            <label>Email<input name="parentEmail" type="email" maxlength="254" autocomplete="email" required /></label>
+            <label>Phone<input name="parentPhone" type="tel" maxlength="40" autocomplete="tel" required /></label>
+            <label>Child's name<input name="childName" maxlength="120" required /></label>
+            <label>Child's age<input name="childAge" type="number" min="9" max="12" step="1" required /></label>
+            <label><span>Child's pronouns <small>(optional)</small></span><input name="childPronouns" maxlength="80" /></label>
+            <label class="wide">Child's current sewing experience <small>No experience needed! This just helps me get to know them.</small><textarea name="sewingExperience" maxlength="1000" placeholder="New to sewing is a great answer!" required></textarea></label>
+            <label class="wide"><span>Anything else you'd like me to know? <small>(optional)</small></span><textarea name="additionalNotes" maxlength="1000"></textarea></label>
+          </div>
+          <label class="workshop-fabric-check"><input name="fabricAcknowledged" type="checkbox" required /> I understand my child needs to bring at least 2.5 yards of flannel fabric and matching thread to class.</label>
+          <p class="workshop-supply-tip">Need fabric? After you sign up, I'll send you information about where to buy flannel locally. You can also <a href="https://www.amazon.com/Pico-Textiles-Yard-Flannel-Blankets/dp/B0973KSNR6/?th=1" target="_blank" rel="noopener noreferrer">buy flannel on Amazon ↗</a>. Please make sure you get at least 2.5 yards and matching thread. Sewing machines and all other materials are provided.</p>
+          <button type="submit" class="button button-pink">Continue to $100 payment <span>↗</span></button>
+          <p id="workshop-error" role="alert"></p>
+        </form>
+      </div>
+    </main>
+    <script src="/workshop-availability.js"></script><script src="/workshop-signup.js"></script>
+  </body>
+</html>

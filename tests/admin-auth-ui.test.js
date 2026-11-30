@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 test("admin pages start with a neutral access check and a shop return link", () => {
-  for (const page of ["index.html", "orders.html", "add-product.html"]) {
+  for (const page of ["index.html", "orders.html", "add-product.html", "workshops.html"]) {
     const html = readFileSync(new URL(`../admin/${page}`, import.meta.url), "utf8");
     assert.match(html, /id="auth-loading" role="status">Checking admin access/);
     assert.match(html, /id="login-view" hidden/);
@@ -23,7 +23,7 @@ test("admin access result selects content, sign-in, or a neutral error", () => {
     document: {
       title: "Admin · After Hours Crafts",
       querySelector(selector) {
-        return selector === "#inventory-view, #orders-view, #form-view" ? nodes["#inventory-view"] : nodes[selector];
+        return selector === "#inventory-view, #orders-view, #form-view, #workshops-view" ? nodes["#inventory-view"] : nodes[selector];
       }
     }
   };
