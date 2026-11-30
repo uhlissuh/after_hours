@@ -12,7 +12,8 @@ export async function closePendingOrder(db, orderId, stripeMode, status) {
 // Only the pending order may transition, so concurrent confirmations are safe.
 export async function recordPaidOrder(db, orderId, stripeMode, session) {
   const shipping = session.collected_information?.shipping_details || session.shipping_details;
-  const address = shipping?.address || session.customer_details?.address || {};
+  const pickup = session.metadata?.fulfillment === "pickup";
+  const address = pickup ? {} : shipping?.address || session.customer_details?.address || {};
   await db.prepare(
     `UPDATE orders SET
       status = 'paid',
@@ -20,6 +21,7 @@ export async function recordPaidOrder(db, orderId, stripeMode, session) {
       stripe_payment_intent_id = ?,
       customer_name = ?,
       customer_email = ?,
+      customer_phone = ?,
       address_line1 = ?,
       address_line2 = ?,
       address_city = ?,
@@ -36,12 +38,13 @@ export async function recordPaidOrder(db, orderId, stripeMode, session) {
     session.payment_intent || null,
     shipping?.name || session.customer_details?.name || "",
     session.customer_details?.email || session.customer_email || "",
+    session.customer_details?.phone || "",
     address.line1 || "",
     address.line2 || "",
     address.city || "",
     address.state || "",
     address.postal_code || "",
-    address.country || "US",
+    pickup ? "" : address.country || "US",
     session.amount_total,
     Date.now(),
     orderId,

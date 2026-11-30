@@ -18,18 +18,20 @@ async function checkOrder(attempt = 0) {
       title.textContent = order.testMode ? "Your test order is confirmed!" : "Your order is confirmed!";
       message.textContent = order.testMode
         ? "This was a sandbox purchase. No real payment was made and inventory was not reduced."
-        : "Thank you! We’ve received your payment and will get your order ready.";
+        : order.pickup
+          ? "Thank you! We’ve received your payment. We’ll email you soon to arrange pickup in NE Portland."
+          : "Thank you! We’ve received your payment and will get your order ready.";
       const items = document.querySelector("#confirmation-items");
       items.replaceChildren(...order.items.map(item => {
         const row = document.createElement("li");
         const name = document.createElement("span");
-        name.textContent = `${item.quantity} × ${item.product_name}`;
+        name.textContent = `${item.quantity} × ${item.product_name}${item.choices ? ` (${item.choices})` : ""}`;
         const amount = document.createElement("span");
         amount.textContent = money(item.quantity * item.unit_price_cents);
         row.append(name, amount);
         return row;
       }));
-      document.querySelector("#confirmation-total").textContent = `Total paid (including shipping): ${money(order.totalCents)}`;
+      document.querySelector("#confirmation-total").textContent = order.pickup ? `Total paid (local pickup): ${money(order.totalCents)}` : `Total paid (including shipping): ${money(order.totalCents)}`;
       document.querySelector("#confirmation-details").hidden = false;
       localStorage.removeItem("ah-bag");
       return;

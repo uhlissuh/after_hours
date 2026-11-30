@@ -1,5 +1,6 @@
 import { getSession } from "../_lib/auth.js";
 import { reconcileReservations } from "../_lib/reconcile-reservations.js";
+import { parseChoiceOptions } from "../_lib/cart.js";
 
 const PRODUCT_CATEGORIES = new Set(["accessories", "clothing", "home-decor"]);
 
@@ -7,8 +8,15 @@ function isValidProduct(item) {
   return item?.name && PRODUCT_CATEGORIES.has(item.category) &&
     Number.isFinite(Number(item.price)) && Number.isFinite(Number(item.stock)) &&
     (item.dimensions == null || (typeof item.dimensions === "string" && item.dimensions.length <= 200)) &&
+    (item.choice_options == null || (typeof item.choice_options === "string" && item.choice_options.length <= 600)) &&
     item.item_weight_oz !== "" && item.item_weight_oz != null &&
     Number.isFinite(Number(item.item_weight_oz)) && Number(item.item_weight_oz) > 0;
+}
+
+// Admin enters "Keychain loop, Ornament hanger"; stored as a JSON array.
+function choiceOptionsJson(value) {
+  const options = String(value || "").split(",").map(option => option.trim()).filter(Boolean);
+  return JSON.stringify([...new Set(options)].slice(0, 10).map(option => option.slice(0, 60)));
 }
 
 function photoKeys(photos) {
@@ -29,7 +37,11 @@ export async function onRequestGet({ request, env }) {
   }
   await reconcileReservations(env.DB, env.STRIPE_LIVE_SECRET_KEY);
   const result = await env.DB.prepare("SELECT * FROM products ORDER BY id").all();
-  return Response.json(result.results.map(product => ({ ...product, photos: JSON.parse(product.photos || "[]") })));
+  return Response.json(result.results.map(product => ({
+    ...product,
+    photos: JSON.parse(product.photos || "[]"),
+    choice_options: parseChoiceOptions(product.choice_options)
+  })));
 }
 
 export async function onRequestPatch({ request, env }) {
@@ -46,8 +58,8 @@ export async function onRequestPost({ request, env }) {
     return new Response("Product name, category, price, stock, and a positive item weight are required", { status: 400 });
   }
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz,dimensions) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz), (item.dimensions || "").trim()).run();
+  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz,dimensions,choice_options) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz), (item.dimensions || "").trim(), choiceOptionsJson(item.choice_options)).run();
   return Response.json({ id }, { status: 201 });
 }
 
@@ -64,7 +76,7 @@ export async function onRequestPut({ request, env }) {
 
   const photos = Array.isArray(item.photos) ? item.photos : [];
   await env.DB.prepare(
-    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ?, dimensions = ? WHERE id = ?"
+    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ?, dimensions = ?, choice_options = ? WHERE id = ?"
   ).bind(
     item.name.trim(),
     item.category,
@@ -74,6 +86,7 @@ export async function onRequestPut({ request, env }) {
     JSON.stringify(photos),
     Number(item.item_weight_oz),
     (item.dimensions || "").trim(),
+    choiceOptionsJson(item.choice_options),
     item.id
   ).run();
 

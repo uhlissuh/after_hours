@@ -235,6 +235,7 @@ test("order confirmation waits for the webhook before confirming payment", async
   assert.deepEqual(await paid.json(), {
     status: "paid",
     testMode: true,
+    pickup: false,
     totalCents: 3800,
     items: [{ product_name: "Bag", quantity: 1, unit_price_cents: 2900 }]
   });
@@ -292,4 +293,29 @@ test("signed workshop webhooks mark a registration paid or release an expired sp
   assert.equal(expired.response.status, 200);
   assert.ok(expired.statements.some(statement => statement.sql.includes("UPDATE workshop_enrollments SET status = ?")
     && statement.values[0] === "expired"));
+});
+
+test("local pickup checkout skips the address and shipping charge", async () => {
+  const env = { DB: database({ checkoutTest: 1 }), STRIPE_SANDBOX_SECRET_KEY: "sk_test_example" };
+  const originalFetch = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (_url, options) => {
+    sent = new URLSearchParams(options.body);
+    return Response.json({ id: "cs_test_123", url: "https://checkout.stripe.com/test", livemode: false });
+  };
+  try {
+    const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+      method: "POST", headers: ownerHeaders,
+      body: JSON.stringify({ items: [{ id: "bag", quantity: 1 }], fulfillment: "pickup" })
+    }), env });
+    assert.equal(response.status, 200);
+    assert.equal(sent.get("shipping_address_collection[allowed_countries][0]"), null);
+    assert.equal(sent.get("shipping_options[0][shipping_rate_data][fixed_amount][amount]"), null);
+    assert.equal(sent.get("metadata[fulfillment]"), "pickup");
+    assert.equal(sent.get("phone_number_collection[enabled]"), "true");
+    assert.ok(env.DB.statements.some(statement => statement.sql.includes("INSERT INTO orders") &&
+      statement.values.includes("pickup")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

@@ -28,25 +28,25 @@ export async function onRequestPost({ request, env }) {
   }
   let cart;
   try {
-    cart = await priceCart(payload?.items, env.DB);
+    cart = await priceCart(payload?.items, env.DB, payload?.fulfillment || "shipping");
   } catch (error) {
     return new Response(error.message, { status: 400 });
   }
 
   const orderId = crypto.randomUUID();
-  const { products, subtotalCents, shippingCents } = cart;
+  const { products, fulfillment, subtotalCents, shippingCents } = cart;
   // Stripe Checkout sessions may expire no earlier than 30 minutes.
   const expiresAt = Math.floor(Date.now() / 1000) + 31 * 60;
   try {
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO orders (id, status, subtotal_cents, created_at, stripe_mode, stock_reserved, reservation_expires_at)
-         VALUES (?, 'pending', ?, ?, ?, ?, ?)`
+        `INSERT INTO orders (id, status, subtotal_cents, created_at, stripe_mode, stock_reserved, reservation_expires_at, fulfillment)
+         VALUES (?, 'pending', ?, ?, ?, ?, ?, ?)`
       ).bind(orderId, subtotalCents, Date.now(), stripeMode, stripeMode === "live" ? 1 : 0,
-        stripeMode === "live" ? expiresAt * 1000 : null),
+        stripeMode === "live" ? expiresAt * 1000 : null, fulfillment),
       ...products.map(product => env.DB.prepare(
-        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?)"
-      ).bind(orderId, product.id, product.name, product.unitPriceCents, product.quantity))
+        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity, choices) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(orderId, product.id, product.name, product.unitPriceCents, product.quantity, product.choices))
     ]);
   } catch (error) {
     if (!String(error?.message).includes("Insufficient stock")) throw error;
@@ -58,17 +58,25 @@ export async function onRequestPost({ request, env }) {
   form.set("mode", "payment");
   form.set("success_url", `${origin}/order-confirmation.html?session_id={CHECKOUT_SESSION_ID}`);
   form.set("cancel_url", `${origin}/?checkout=cancel`);
-  form.set("shipping_address_collection[allowed_countries][0]", "US");
   form.set("metadata[order_id]", orderId);
+  form.set("metadata[fulfillment]", fulfillment);
   form.set("expires_at", String(expiresAt));
-  form.set("shipping_options[0][shipping_rate_data][type]", "fixed_amount");
-  form.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", String(shippingCents));
-  form.set("shipping_options[0][shipping_rate_data][fixed_amount][currency]", "usd");
-  form.set("shipping_options[0][shipping_rate_data][display_name]", "US shipping");
+  if (fulfillment === "pickup") {
+    // No address needed; a phone number helps arrange the pickup.
+    form.set("phone_number_collection[enabled]", "true");
+    form.set("custom_text[submit][message]", "Local pickup in NE Portland, OR. We'll email you to arrange a time.");
+  } else {
+    form.set("shipping_address_collection[allowed_countries][0]", "US");
+    form.set("shipping_options[0][shipping_rate_data][type]", "fixed_amount");
+    form.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", String(shippingCents));
+    form.set("shipping_options[0][shipping_rate_data][fixed_amount][currency]", "usd");
+    form.set("shipping_options[0][shipping_rate_data][display_name]", "US shipping");
+  }
   products.forEach((product, index) => {
     form.set(`line_items[${index}][price_data][currency]`, "usd");
     form.set(`line_items[${index}][price_data][unit_amount]`, String(product.unitPriceCents));
     form.set(`line_items[${index}][price_data][product_data][name]`, product.name);
+    if (product.choices) form.set(`line_items[${index}][price_data][product_data][description]`, product.choices);
     form.set(`line_items[${index}][quantity]`, String(product.quantity));
   });
 

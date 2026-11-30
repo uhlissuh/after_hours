@@ -1,7 +1,6 @@
 let products=[];
 let bag=JSON.parse(localStorage.getItem("ah-bag")||"[]");
 const $=selector=>document.querySelector(selector);
-let quoteVersion=0;
 let toastTimeout;
 
 function escapeHtml(value){
@@ -16,20 +15,20 @@ function toast(message){
   toastTimeout=setTimeout(()=>target.classList.remove("show"),4000);
 }
 
-function renderBag(){
-  $("#bag-count").textContent=bag.reduce((sum,item)=>sum+item.qty,0);
-  $("#bag-items").innerHTML=bag.length?bag.map(item=>{const photo=Array.isArray(item.photos)?item.photos[0]:null;return `<div class="bag-item">${photo?`<img class="bag-item-image" src="${escapeHtml(photo)}" alt="" />`:`<span class="bag-item-image bag-item-placeholder"></span>`}<div class="bag-item-copy">${escapeHtml(item.name)}<small>$${item.price} × ${item.qty}</small></div><button class="remove-item" data-remove="${escapeHtml(item.id)}">Remove</button></div>`}).join(""):`<p class="fine-print">Your cart is empty.</p>`;
-  const version=++quoteVersion;
-  $("#bag-total").textContent=bag.length?"Calculating…":"$0";
-  $("#bag-shipping").textContent=bag.length?"Calculating…":"—";
-  if(bag.length)fetch("/api/shipping-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:bag.map(item=>({id:item.id,quantity:item.qty}))})}).then(async response=>{if(!response.ok)throw new Error(await response.text());return response.json()}).then(quote=>{if(version!==quoteVersion)return;$("#bag-shipping").textContent="$"+(quote.shippingCents/100).toFixed(2);$("#bag-total").textContent="$"+(quote.totalCents/100).toFixed(2)}).catch(()=>{if(version!==quoteVersion)return;$("#bag-shipping").textContent="Calculated at checkout";$("#bag-total").textContent="—"});
+function renderBag(){Bag.render(bag)}
+
+function inBagCount(id){return bag.filter(item=>String(item.id)===String(id)).reduce((sum,item)=>sum+Number(item.qty),0)}
+
+function choicesHtml(product){
+  const options=Array.isArray(product.choice_options)?product.choice_options:[];
+  if(!options.length)return "";
+  return `<fieldset class="product-choice" id="product-choice"><legend>Choose one <span>(required)</span></legend>${options.map(option=>`<label><input type="radio" name="product-choice" value="${escapeHtml(option)}" required /> ${escapeHtml(option)}</label>`).join("")}<p class="product-choice-error" id="product-choice-error" role="alert"></p></fieldset>`;
 }
 
 function updateAddButton(product){
   const button=$("#product-detail [data-add]");
   if(!button)return;
-  const inBag=bag.find(item=>String(item.id)===String(product.id));
-  const remaining=Number(product.stock)-Number(inBag?.qty||0);
+  const remaining=Number(product.stock)-inBagCount(product.id);
   button.disabled=remaining<=0;
   button.innerHTML=Number(product.stock)<=0?"Sold out":remaining<=0?"All available in bag":'Add to bag <span>+</span>';
 }
@@ -44,10 +43,10 @@ async function loadProduct(){
 
   document.title=`${product.name} · After Hours Crafts`;
   const photos=Array.isArray(product.photos)?product.photos:[];
-  $("#product-detail").innerHTML=`<article class="product-detail"><div class="product-gallery">${photos.length?`<div class="product-gallery-main" data-index="0"><img src="${escapeHtml(photos[0])}" alt="${escapeHtml(product.name)}" />${photos.length>1?`<button class="gallery-button prev" data-direction="-1" aria-label="Previous photo">←</button><button class="gallery-button next" data-direction="1" aria-label="Next photo">→</button>`:""}</div><div class="gallery-thumbs">${photos.map((photo,index)=>`<button class="${index===0?"active":""}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${escapeHtml(photo)}" alt="" /></button>`).join("")}</div>`:`<div class="product-gallery-main"></div>`}</div><div class="product-copy"><p class="eyebrow">${escapeHtml(product.category)}</p><h1>${escapeHtml(product.name)}</h1><p class="product-price">$${product.price}</p>${product.description?`<p class="product-long-description">${escapeHtml(product.description)}</p>`:""}${product.dimensions?`<p class="product-dimensions"><strong>Dimensions</strong> ${escapeHtml(product.dimensions)}</p>`:""}<p class="stock-note">${product.stock>0?`${product.stock} available`:"Currently sold out"}</p><button class="button button-pink" data-add="${escapeHtml(product.id)}" ${product.stock>0?"":"disabled"}>Add to bag <span>+</span></button></div></article>`;
-  const inBag=bag.find(item=>String(item.id)===id);
-  if(inBag && Number(inBag.qty)>Number(product.stock)){
-    inBag.qty=Math.max(0,Number(product.stock));
+  $("#product-detail").innerHTML=`<article class="product-detail"><div class="product-gallery">${photos.length?`<div class="product-gallery-main" data-index="0"><img src="${escapeHtml(photos[0])}" alt="${escapeHtml(product.name)}" />${photos.length>1?`<button class="gallery-button prev" data-direction="-1" aria-label="Previous photo">←</button><button class="gallery-button next" data-direction="1" aria-label="Next photo">→</button>`:""}</div><div class="gallery-thumbs">${photos.map((photo,index)=>`<button class="${index===0?"active":""}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${escapeHtml(photo)}" alt="" /></button>`).join("")}</div>`:`<div class="product-gallery-main"></div>`}</div><div class="product-copy"><p class="eyebrow">${escapeHtml(product.category)}</p><h1>${escapeHtml(product.name)}</h1><p class="product-price">$${product.price}</p>${product.description?`<p class="product-long-description">${escapeHtml(product.description)}</p>`:""}${product.dimensions?`<p class="product-dimensions"><strong>Dimensions</strong> ${escapeHtml(product.dimensions)}</p>`:""}<p class="stock-note">${product.stock>0?`${product.stock} available`:"Currently sold out"}</p>${product.stock>0?choicesHtml(product):""}<button class="button button-pink" data-add="${escapeHtml(product.id)}" ${product.stock>0?"":"disabled"}>Add to bag <span>+</span></button></div></article>`;
+  if(inBagCount(id)>Number(product.stock)){
+    let allowed=Math.max(0,Number(product.stock));
+    for(const item of bag.filter(item=>String(item.id)===id)){item.qty=Math.min(Number(item.qty),allowed);allowed-=item.qty}
     bag=bag.filter(item=>item.qty>0);
     localStorage.setItem("ah-bag",JSON.stringify(bag));
     renderBag();
@@ -64,7 +63,7 @@ async function beginCheckout(){
   if(!bag.length){toast("Your bag is empty.");return}
   const button=$("#checkout-btn"),label=button.innerHTML;button.disabled=true;button.textContent="Opening checkout…";
   try{
-    const response=await fetch("/api/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:bag.map(item=>({id:item.id,quantity:item.qty}))})});
+    const response=await fetch("/api/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Bag.payload(bag))});
     if(!response.ok)throw new Error(await response.text());
     location.href=(await response.json()).url;
   }catch(error){toast(error.message||"Checkout could not be opened.");button.disabled=false;button.innerHTML=label}
@@ -84,21 +83,33 @@ document.addEventListener("click",event=>{
   if(add){
     const product=products.find(item=>String(item.id)===add.dataset.add);
     if(!product)return;
-    const found=bag.find(item=>String(item.id)===String(product.id));
-    if(Number(found?.qty||0)>=Number(product.stock)){toast("No more of this item are available.");updateAddButton(product);return}
-    found?found.qty++:bag.push({...product,qty:1});
+    if(inBagCount(product.id)>=Number(product.stock)){toast("No more of this item are available.");updateAddButton(product);return}
+    const options=Array.isArray(product.choice_options)?product.choice_options:[];
+    const picked=document.querySelector('input[name="product-choice"]:checked')?.value||"";
+    if(options.length&&!options.includes(picked)){
+      const error=$("#product-choice-error");
+      if(error)error.textContent=`Please choose ${options.join(" or ").toLowerCase()} before adding to your bag.`;
+      $("#product-choice")?.classList.add("needs-choice");
+      return;
+    }
+    const found=bag.find(item=>String(item.id)===String(product.id)&&(item.choice||"")===picked);
+    found?found.qty++:bag.push({id:product.id,name:product.name,price:product.price,photos:product.photos,choice:picked,qty:1});
     localStorage.setItem("ah-bag",JSON.stringify(bag));
     renderBag();
     updateAddButton(product);
-    toast(`✓ ${product.name} added to your bag`);
+    toast(`✓ ${product.name}${picked?` (${picked})`:""} added to your bag`);
   }
-  const remove=event.target.closest("[data-remove]");
-  if(remove){bag=bag.filter(item=>item.id!=remove.dataset.remove);localStorage.setItem("ah-bag",JSON.stringify(bag));renderBag();const product=products.find(item=>String(item.id)===remove.dataset.remove);if(product)updateAddButton(product)}
+  const remove=event.target.closest("[data-remove-index]");
+  if(remove){const [removed]=bag.splice(Number(remove.dataset.removeIndex),1);localStorage.setItem("ah-bag",JSON.stringify(bag));renderBag();const product=products.find(item=>String(item.id)===String(removed?.id));if(product)updateAddButton(product)}
   if(event.target.closest("#bag-btn")){$("#bag-panel").classList.add("open");document.body.style.overflow="hidden"}
   if(event.target.closest(".close-panel")||event.target.classList.contains("overlay")){$("#bag-panel").classList.remove("open");document.body.style.overflow=""}
   if(event.target.closest(".menu-toggle"))$(".site-header nav")?.classList.toggle("open");
 });
 
 $("#checkout-btn").addEventListener("click",beginCheckout);
+document.addEventListener("change",event=>{
+  if(event.target.name==="fulfillment"){Bag.setFulfillment(event.target.value);renderBag()}
+  if(event.target.name==="product-choice"){$("#product-choice")?.classList.remove("needs-choice");const error=$("#product-choice-error");if(error)error.textContent=""}
+});
 renderBag();
 loadProduct();

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const bagScript = readFileSync(new URL("../bag.js", import.meta.url), "utf8");
 
 async function storefront(response) {
   const grid = { innerHTML: "" };
@@ -19,12 +20,15 @@ async function storefront(response) {
   };
   let resolveFetch;
   const fetch = () => new Promise(resolve => { resolveFetch = resolve; });
-  runInNewContext(script, {
+  const context = {
     document, fetch,
     localStorage: { getItem() { return null; } },
     location: { search: "" },
     URLSearchParams
-  });
+  };
+  context.window = context;
+  runInNewContext(bagScript, context);
+  runInNewContext(script, context);
   assert.match(grid.innerHTML, /Loading the shop/);
   resolveFetch(response);
   await new Promise(resolve => setImmediate(resolve));

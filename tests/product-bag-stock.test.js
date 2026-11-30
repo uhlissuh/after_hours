@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../product.js", import.meta.url), "utf8");
+const bagScript = readFileSync(new URL("../bag.js", import.meta.url), "utf8");
 
-async function productPage(stock, savedBag = [], dimensions = "") {
+async function productPage(stock, savedBag = [], dimensions = "", choice_options = []) {
   const storage = new Map([["ah-bag", JSON.stringify(savedBag)]]);
   const node = () => ({ innerHTML: "", textContent: "", classList: { add() {}, remove() {} }, addEventListener() {} });
   const detail = node(), add = { dataset: { add: "bag" }, disabled: false, innerHTML: "" };
@@ -15,15 +16,17 @@ async function productPage(stock, savedBag = [], dimensions = "") {
     ["#bag-total", node()], ["#bag-shipping", node()],
     ["#checkout-btn", node()], ["#toast", node()]
   ]);
-  let clickHandler;
+  let clickHandler, picked = null;
   const document = {
     title: "",
     querySelector(selector) {
+      if (selector === 'input[name="product-choice"]:checked') return picked ? { value: picked } : null;
       return selector === "#product-detail [data-add]" ? add : elements.get(selector);
     },
+    querySelectorAll() { return []; },
     addEventListener(event, handler) { if(event === "click") clickHandler = handler; }
   };
-  runInNewContext(script, {
+  const context = {
     document,
     localStorage: {
       getItem(key) { return storage.get(key) || null; },
@@ -32,25 +35,28 @@ async function productPage(stock, savedBag = [], dimensions = "") {
     location: { search: "?id=bag" },
     URLSearchParams,
     fetch: async url => url === "/api/products"
-      ? { ok: true, json: async () => [{ id: "bag", name: "Handmade bag", stock, category: "accessories", price: 29, photos: [], dimensions }] }
+      ? { ok: true, json: async () => [{ id: "bag", name: "Handmade bag", stock, category: "accessories", price: 29, photos: [], dimensions, choice_options }] }
       : { ok: true, json: async () => ({ shippingCents: 900, totalCents: 3800 }) },
     setTimeout() { return 1; },
     clearTimeout() {}
-  });
+  };
+  context.window = context;
+  runInNewContext(bagScript, context);
+  runInNewContext(script, context);
   await new Promise(resolve => setImmediate(resolve));
   function click(target) {
     clickHandler({
       target: {
         closest(selector) {
           if(selector === "[data-add]" && target === "add") return add;
-          if(selector === "[data-remove]" && target === "remove") return { dataset: { remove: "bag" } };
+          if(selector === "[data-remove-index]" && target === "remove") return { dataset: { removeIndex: "0" } };
           return null;
         },
         classList: { contains() { return false; } }
       }
     });
   }
-  return { storage, add, click, elements };
+  return { storage, add, click, elements, choose(value) { picked = value; } };
 }
 
 test("cannot add more than the product's available stock", async () => {
@@ -86,4 +92,20 @@ test("product details show dimensions when supplied and escape their contents", 
   assert.match(product.elements.get("#product-detail").innerHTML, /<strong>Dimensions<\/strong> 5 × 7 × 2 in &lt;script&gt;/);
   const withoutDimensions = await productPage(1);
   assert.doesNotMatch(withoutDimensions.elements.get("#product-detail").innerHTML, /<strong>Dimensions<\/strong>/);
+});
+
+test("a required choice must be picked before adding, and each choice is its own bag line", async () => {
+  const page = await productPage(3, [], "", ["Keychain loop", "Ornament hanger"]);
+  assert.match(page.elements.get("#product-detail").innerHTML, /Choose one/);
+  page.click("add");
+  assert.deepEqual(JSON.parse(page.storage.get("ah-bag")), []);
+  page.choose("Keychain loop");
+  page.click("add");
+  page.choose("Ornament hanger");
+  page.click("add");
+  page.click("add");
+  const bag = JSON.parse(page.storage.get("ah-bag"));
+  assert.deepEqual(bag.map(item => [item.choice, item.qty]), [["Keychain loop", 1], ["Ornament hanger", 2]]);
+  // Stock (3) is shared across choices.
+  assert.equal(page.add.disabled, true);
 });
