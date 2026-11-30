@@ -34,7 +34,7 @@
           const modeResponse=await fetch("/api/checkout-mode");
           if(!modeResponse.ok)throw new Error("Could not check checkout mode");
           const mode=await modeResponse.json();
-          list.innerHTML=data.map(p=>`<div class="inventory-row"><div><strong>${p.name}</strong><br><small>$${p.price} · ${p.category}</small></div><label>Stock<input type="number" min="0" data-id="${p.id}" value="${p.stock}"></label><div class="inventory-item-actions"><a class="edit-product" href="/admin/add-product.html?id=${encodeURIComponent(p.id)}">Edit</a><a class="duplicate-product" href="/admin/add-product.html?duplicate=${encodeURIComponent(p.id)}">Duplicate</a><button class="delete-product" data-delete="${p.id}" data-name="${p.name}">Remove</button></div></div>`).join("");
+          list.innerHTML=data.map(p=>`<div class="inventory-row"><div><strong>${p.name}</strong><br><small>$${p.price} · ${p.category} · ${p.dimensions?String(p.dimensions).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]):`<a href="/admin/add-product.html?id=${encodeURIComponent(p.id)}">add dimensions</a>`}</small></div><label>Stock<input type="number" min="0" data-id="${p.id}" value="${p.stock}"></label><div class="inventory-item-actions"><a class="edit-product" href="/admin/add-product.html?id=${encodeURIComponent(p.id)}">Edit</a><a class="duplicate-product" href="/admin/add-product.html?duplicate=${encodeURIComponent(p.id)}">Duplicate</a><button class="delete-product" data-delete="${p.id}" data-name="${p.name}">Remove</button></div></div>`).join("");
           document.querySelector("#test-checkout").checked=mode.testMode;
           document.title="Inventory · After Hours Crafts";
           adminAccess.signedIn("#inventory-view");
