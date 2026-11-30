@@ -39,3 +39,9 @@
 @media(max-width:760px){.site-header.admin-header nav{display:flex;position:static;flex-direction:row;gap:20px;padding:0;background:none;border:0}}
 @media(max-width:520px){.site-header.admin-header{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding-block:12px}.site-header.admin-header nav{width:100%}}
 #checkout-btn:disabled{opacity:.55;cursor:not-allowed}
+.admin-page{min-height:100vh;display:flex;flex-direction:column}
+.admin-page .admin-wrap{width:100%;flex:1}
+.admin-auth-loading{min-height:340px;display:grid;place-items:center;text-align:center;color:var(--muted);font:12px/1.5 "DM Mono",monospace}
+.admin-auth-loading[hidden]{display:none}
+.admin-footer{padding:24px 6%;border-top:1px solid var(--line);text-align:center;font:11px "DM Mono",monospace}
+.admin-footer a{border-bottom:1px solid var(--hot);padding-bottom:5px}
