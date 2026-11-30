@@ -33,12 +33,12 @@ test("public visitors can use live checkout after the mode response loads", asyn
   assert.equal(banner.hidden, true);
 });
 
-test("admins see a distinct warning for sandbox and live checkout", async () => {
+test("admins see a sandbox warning but ordinary live checkout", async () => {
   const sandbox = await checkoutUi({ testMode: true, liveEnabled: true, canCheckout: true, isAdmin: true });
   assert.equal(sandbox.button.disabled, false);
   assert.match(sandbox.banner.textContent, /SANDBOX/);
   const live = await checkoutUi({ testMode: false, liveEnabled: true, canCheckout: true, isAdmin: true });
   assert.equal(live.button.disabled, false);
-  assert.match(live.button.innerHTML, /live admin checkout/);
-  assert.match(live.banner.textContent, /real charge/);
+  assert.equal(live.button.innerHTML, 'checkout <span>↗</span>');
+  assert.equal(live.banner.hidden, true);
 });
