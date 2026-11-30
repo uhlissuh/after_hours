@@ -5,7 +5,7 @@ import { onRequestPost as checkout } from "../functions/api/checkout.js";
 import { onRequestGet as getOrderConfirmation } from "../functions/api/order-confirmation.js";
 import { handleStripeWebhook } from "../functions/_lib/stripe-webhook.js";
 
-function database({ checkoutTest = 0 } = {}) {
+function database({ checkoutTest = 0, email = "alissasobo@gmail.com" } = {}) {
   const statements = [];
   return {
     statements,
@@ -15,7 +15,7 @@ function database({ checkoutTest = 0 } = {}) {
           const statement = {
             sql, values,
             async first() {
-              if (sql.includes("FROM sessions")) return { token: "owner", email: "alissasobo@gmail.com", checkout_test: checkoutTest };
+              if (sql.includes("FROM sessions")) return { token: "owner", email, checkout_test: checkoutTest };
               if (sql.includes("FROM products")) return { id: "bag", name: "Bag", price: 29, stock: 2, item_weight_oz: 1.6 };
               if (sql.includes("FROM orders")) return { status: "pending", stripe_session_id: "cs_test_123" };
             },
@@ -41,10 +41,10 @@ const origin = "https://after-hours-crafts.pages.dev";
 const ownerHeaders = { cookie: "ah_session=owner", origin };
 const item = JSON.stringify({ items: [{ id: "bag", quantity: 1 }] });
 
-test("public visitors cannot enable sandbox or start live checkout", async () => {
+test("public visitors cannot enable sandbox or start checkout", async () => {
   const env = { DB: database(), STRIPE_LIVE_SECRET_KEY: "sk_live_example" };
   const mode = await getMode({ request: new Request(`${origin}/api/checkout-mode`), env });
-  assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: false });
+  assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: false, canCheckout: false });
   const toggle = await setMode({ request: new Request(`${origin}/api/checkout-mode`, {
     method: "POST", headers: { origin }, body: '{"testMode":true}'
   }), env });
@@ -52,8 +52,22 @@ test("public visitors cannot enable sandbox or start live checkout", async () =>
   const payment = await checkout({ request: new Request(`${origin}/api/checkout`, {
     method: "POST", body: item
   }), env });
-  assert.equal(payment.status, 503);
+  assert.equal(payment.status, 401);
   assert.equal(env.DB.statements.length, 0);
+});
+
+test("an unapproved session cannot start either checkout mode", async () => {
+  for (const checkoutTest of [0, 1]) {
+    const env = { DB: database({ checkoutTest, email: "not-admin@example.com" }),
+      STRIPE_LIVE_SECRET_KEY: "rk_live_example", STRIPE_SANDBOX_SECRET_KEY: "sk_test_example" };
+    const mode = await getMode({ request: new Request(`${origin}/api/checkout-mode`, { headers: ownerHeaders }), env });
+    assert.deepEqual(await mode.json(), { testMode: false, liveEnabled: false, canCheckout: false });
+    const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+      method: "POST", headers: ownerHeaders, body: item
+    }), env });
+    assert.equal(response.status, 401);
+    assert.equal(env.DB.statements.length, 0);
+  }
 });
 
 test("admin-only sandbox toggle applies to the owner's session", async () => {
@@ -61,7 +75,7 @@ test("admin-only sandbox toggle applies to the owner's session", async () => {
   const request = new Request(`${origin}/api/checkout-mode`, {
     method: "POST", headers: ownerHeaders, body: '{"testMode":true}'
   });
-  assert.deepEqual(await (await setMode({ request, env })).json(), { testMode: true, liveEnabled: false });
+  assert.deepEqual(await (await setMode({ request, env })).json(), { testMode: true, liveEnabled: true, canCheckout: true });
   assert.equal((await (await getMode({ request: new Request(`${origin}/api/checkout-mode`, {
     headers: { cookie: "ah_session=owner" }
   }), env })).json()).testMode, true);
@@ -78,7 +92,7 @@ test("sandbox checkout uses only sandbox credentials and charges shipping once",
   };
   try {
     const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
-      method: "POST", headers: { cookie: "ah_session=owner" }, body: item
+      method: "POST", headers: ownerHeaders, body: item
     }), env });
     assert.equal(response.status, 200);
     assert.equal(sent.headers.authorization, "Bearer sk_test_example");
@@ -96,13 +110,44 @@ test("sandbox checkout uses only sandbox credentials and charges shipping once",
   }
 });
 
+test("approved admin without sandbox mode can start live checkout", async () => {
+  const env = { DB: database(), STRIPE_LIVE_SECRET_KEY: "rk_live_example" };
+  const originalFetch = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (_url, options) => {
+    sent = options;
+    return Response.json({ id: "cs_live_123", url: "https://checkout.stripe.com/live", livemode: true });
+  };
+  try {
+    const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+      method: "POST", headers: ownerHeaders, body: item
+    }), env });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).url, "https://checkout.stripe.com/live");
+    assert.equal(sent.headers.authorization, "Bearer rk_live_example");
+    assert.ok(env.DB.statements.some(statement => statement.sql.includes("INSERT INTO orders") &&
+      statement.values.includes("live") && statement.values.includes(1)));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("checkout rejects cross-origin requests even from an admin", async () => {
+  const env = { DB: database(), STRIPE_LIVE_SECRET_KEY: "rk_live_example" };
+  const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+    method: "POST", headers: { ...ownerHeaders, origin: "https://other.example" }, body: item
+  }), env });
+  assert.equal(response.status, 403);
+  assert.equal(env.DB.statements.length, 0);
+});
+
 test("Stripe session creation failure closes the pending sandbox order", async () => {
   const env = { DB: database({ checkoutTest: 1 }), STRIPE_SANDBOX_SECRET_KEY: "sk_test_example" };
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => Response.json({ error: { message: "Stripe unavailable" } }, { status: 503 });
   try {
     const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
-      method: "POST", headers: { cookie: "ah_session=owner" }, body: item
+      method: "POST", headers: ownerHeaders, body: item
     }), env });
     assert.equal(response.status, 502);
     assert.ok(env.DB.statements.some(statement => statement.sql.includes("UPDATE orders SET status") &&
@@ -121,7 +166,7 @@ test("sandbox checkout never returns a live payment URL even with a misconfigure
   });
   try {
     const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
-      method: "POST", headers: { cookie: "ah_session=owner" }, body: item
+      method: "POST", headers: ownerHeaders, body: item
     }), env });
     assert.equal(response.status, 503);
     assert.doesNotMatch(await response.text(), /checkout\.stripe\.com/);

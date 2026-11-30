@@ -62,12 +62,12 @@ function showMissing(){
 
 async function beginCheckout(){
   if(!bag.length){toast("Your bag is empty.");return}
-  const button=$("#checkout-btn");button.disabled=true;button.textContent="Opening checkout…";
+  const button=$("#checkout-btn"),label=button.innerHTML;button.disabled=true;button.textContent="Opening checkout…";
   try{
     const response=await fetch("/api/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:bag.map(item=>({id:item.id,quantity:item.qty}))})});
     if(!response.ok)throw new Error(await response.text());
     location.href=(await response.json()).url;
-  }catch(error){toast(error.message||"Checkout could not be opened.");button.disabled=false;button.innerHTML='checkout <span>↗</span>'}
+  }catch(error){toast(error.message||"Checkout could not be opened.");button.disabled=false;button.innerHTML=label}
 }
 
 document.addEventListener("click",event=>{

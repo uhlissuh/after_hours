@@ -64,7 +64,7 @@ The script uses the Cloudflare account authorized by `npx wrangler login`, shows
 
 ## 5. Connect Stripe Checkout
 
-Stripe Checkout collects a US shipping address and adds one shipping charge to each order. Live checkout is **disabled in code**, even if live credentials have been configured. Only the signed-in owner can enable sandbox checkout for their own browser.
+Stripe Checkout collects a US shipping address and adds one shipping charge to each order. Checkout (sandbox or live) is available **only to signed-in approved admins**. Sandbox mode is per admin session; an admin with sandbox unchecked can make a real purchase, while visitors cannot start checkout.
 
 1. Create a [general sandbox](https://docs.stripe.com/sandboxes) in Stripe and open it. Under API keys, copy its `sk_test_...` secret key.
 2. In the Cloudflare Pages project, open **Settings → Variables and Secrets**. Add these **encrypted** secrets for Production:
@@ -82,13 +82,13 @@ Stripe Checkout collects a US shipping address and adds one shipping charge to e
    `https://after-hours-crafts.pages.dev/api/stripe/webhook`
 
 6. Put its **different** `whsec_...` secret in `STRIPE_LIVE_WEBHOOK_SECRET`. Stripe API keys and webhook signing secrets are not interchangeable.
-7. Redeploy after setting the secrets. Sign in at `/admin/`, select **Use Stripe sandbox in this signed-in browser**, and open the shop in the *same browser*. A banner marks sandbox checkout. Unauthenticated visitors cannot enable it and live checkout stays blocked.
+7. Redeploy after setting the secrets. Sign in at `/admin/`, select **Use Stripe sandbox in this signed-in browser**, and open the shop in the *same browser*. A banner marks sandbox checkout. With the checkbox off, approved admins see a clear live-checkout banner; public visitors cannot start either checkout mode.
 
 For local testing, add `STRIPE_SANDBOX_SECRET_KEY=sk_test_...` to `.dev.vars` (which is ignored by Git), then run `./scripts/start-local.sh --stripe`. This starts the project-installed Stripe CLI with the same sandbox key, forwards the four sandbox events to localhost, and passes its temporary `whsec_...` signing secret to Wrangler as a local binding without writing it to a file. Press Ctrl+C to stop both processes. The Stripe CLI signing secret differs from the Dashboard webhook endpoint secret; do not put the Dashboard secret in `.dev.vars` when using `--stripe`. Plain `./scripts/start-local.sh` runs without Stripe CLI.
 
 The `0004_product_item_weight.sql`, `0005_checkout_modes.sql`, and `0006_inventory_reservations.sql` migrations must be applied to production using `./scripts/migrate-production.sh` **before deploying the updated Functions**. Never commit Stripe secrets or paste them into a chat. Sandbox purchases must be labeled as tests; they do not reduce real inventory.
 
-For live orders, starting checkout atomically claims stock when the pending order and its items are created. Stripe sessions expire after 31 minutes; a paid webhook keeps the stock deducted, while Stripe's failed or expired webhook restores it once. Adding to a local bag never reserves stock. As a fallback for missed webhooks, loading the shop or starting a checkout checks a bounded set of overdue orders against Stripe; only a Stripe-confirmed expiration or failure restores stock, while a completed paid session is recorded as paid. This is lazy, not a timer: with no visits, stock remains held. Orders without a recorded Stripe session ID need manual reconciliation. Live checkout stays disabled until this release path and the live webhook have been verified.
+For live orders, starting checkout atomically claims stock when the pending order and its items are created. Stripe sessions expire after 31 minutes; a paid webhook keeps the stock deducted, while Stripe's failed or expired webhook restores it once. Adding to a local bag never reserves stock. As a fallback for missed webhooks, loading the shop or starting a checkout checks a bounded set of overdue orders against Stripe; only a Stripe-confirmed expiration or failure restores stock, while a completed paid session is recorded as paid. This is lazy, not a timer: with no visits, stock remains held. Orders without a recorded Stripe session ID need manual reconciliation. Before any public launch, explicitly review the admin-only checkout gate and re-test the live webhook.
 
 ## 6. Deploy
 

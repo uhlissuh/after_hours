@@ -1,5 +1,5 @@
 import { priceCart } from "../_lib/cart.js";
-import { getSession } from "../_lib/auth.js";
+import { getSession, isAdminEmail } from "../_lib/auth.js";
 import { LIVE_CHECKOUT_ENABLED } from "../_lib/stripe-mode.js";
 import { closePendingOrder } from "../_lib/reservations.js";
 import { reconcileReservations } from "../_lib/reconcile-reservations.js";
@@ -10,7 +10,13 @@ function stripeErrorMessage(payload) {
 
 export async function onRequestPost({ request, env }) {
   const ownerSession = await getSession(request, env);
-  const stripeMode = ownerSession?.checkout_test ? "sandbox" : "live";
+  if (!ownerSession || !isAdminEmail(ownerSession.email)) {
+    return new Response("Only signed-in admins can checkout.", { status: 401 });
+  }
+  if (request.headers.get("origin") !== new URL(request.url).origin) {
+    return new Response("Forbidden", { status: 403 });
+  }
+  const stripeMode = ownerSession.checkout_test ? "sandbox" : "live";
   if (stripeMode === "live" && !LIVE_CHECKOUT_ENABLED) {
     return new Response("Live checkout is not available yet. Only the owner can use sandbox checkout.", { status: 503 });
   }

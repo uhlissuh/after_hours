@@ -1,14 +1,19 @@
-import { getSession } from "../_lib/auth.js";
+import { getSession, isAdminEmail } from "../_lib/auth.js";
 import { LIVE_CHECKOUT_ENABLED } from "../_lib/stripe-mode.js";
 
 export async function onRequestGet({ request, env }) {
   const session = await getSession(request, env);
-  return Response.json({ testMode: Boolean(session?.checkout_test), liveEnabled: LIVE_CHECKOUT_ENABLED });
+  const canCheckout = Boolean(session && isAdminEmail(session.email));
+  return Response.json({
+    testMode: canCheckout && Boolean(session.checkout_test),
+    liveEnabled: canCheckout && LIVE_CHECKOUT_ENABLED,
+    canCheckout
+  });
 }
 
 export async function onRequestPost({ request, env }) {
   const session = await getSession(request, env);
-  if (!session) return new Response("Unauthorized", { status: 401 });
+  if (!session || !isAdminEmail(session.email)) return new Response("Unauthorized", { status: 401 });
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return new Response("Forbidden", { status: 403 });
   }
@@ -16,5 +21,5 @@ export async function onRequestPost({ request, env }) {
   if (typeof payload?.testMode !== "boolean") return new Response("Invalid mode", { status: 400 });
   await env.DB.prepare("UPDATE sessions SET checkout_test = ? WHERE token = ?")
     .bind(payload.testMode ? 1 : 0, session.token).run();
-  return Response.json({ testMode: payload.testMode, liveEnabled: LIVE_CHECKOUT_ENABLED });
+  return Response.json({ testMode: payload.testMode, liveEnabled: LIVE_CHECKOUT_ENABLED, canCheckout: true });
 }

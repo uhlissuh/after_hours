@@ -38,3 +38,4 @@
 .site-header.admin-header nav[hidden]{display:none}
 @media(max-width:760px){.site-header.admin-header nav{display:flex;position:static;flex-direction:row;gap:20px;padding:0;background:none;border:0}}
 @media(max-width:520px){.site-header.admin-header{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding-block:12px}.site-header.admin-header nav{width:100%}}
+#checkout-btn:disabled{opacity:.55;cursor:not-allowed}

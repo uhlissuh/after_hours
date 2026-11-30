@@ -16,12 +16,12 @@ function closePanels(){$$(".overlay.open").forEach(panel=>panel.classList.remove
 function openPanel(id){const panel=$(id);if(panel){panel.classList.add("open");document.body.style.overflow="hidden"}}
 async function beginCheckout(){
   if(!bag.length){toast("Your bag is empty.");return}
-  const button=$("#checkout-btn");button.disabled=true;button.textContent="Opening checkout…";
+  const button=$("#checkout-btn"),label=button.innerHTML;button.disabled=true;button.textContent="Opening checkout…";
   try{
     const response=await fetch("/api/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:bag.map(item=>({id:item.id,quantity:item.qty}))})});
     if(!response.ok)throw new Error(await response.text());
     location.href=(await response.json()).url;
-  }catch(error){toast(error.message||"Checkout could not be opened.");button.disabled=false;button.innerHTML='checkout <span>↗</span>'}
+  }catch(error){toast(error.message||"Checkout could not be opened.");button.disabled=false;button.innerHTML=label}
 }
 renderProducts();renderBag();
 fetch("/api/products").then(response=>response.ok?response.json():Promise.reject()).then(data=>{
