@@ -22,14 +22,25 @@ export async function onRequestPost({ request, env }) {
   return Response.json({ key, url: `${url.origin}/api/uploads?key=${encodeURIComponent(key)}` });
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   if (!env.IMAGES) return new Response("Photo storage is not connected", { status: 503 });
   const key = new URL(request.url).searchParams.get("key");
   if (!key || !key.startsWith("products/")) return new Response("Not found", { status: 404 });
+  const cache = globalThis.caches?.default;
+  const cacheKey = new Request(new URL(`/api/uploads?key=${encodeURIComponent(key)}`, request.url).toString());
+  const cached = cache && await cache.match(cacheKey);
+  if (cached) return cached;
   const object = await env.IMAGES.get(key);
   if (!object) return new Response("Not found", { status: 404 });
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("etag", object.httpEtag);
-  return new Response(object.body, { headers });
+  // Photos are stored under random keys, so a key's contents never change.
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  const response = new Response(object.body, { headers });
+  if (cache) {
+    const put = cache.put(cacheKey, response.clone());
+    if (waitUntil) waitUntil(put); else await put;
+  }
+  return response;
 }
