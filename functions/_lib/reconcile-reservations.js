@@ -12,7 +12,7 @@ async function stripeSession(key, id) {
 // checks a bounded set of overdue orders, without treating elapsed time as
 // proof that a customer did not pay.
 export async function reconcileReservations(db, stripeKey, productIds = []) {
-  if (!stripeKey?.startsWith("sk_live_")) return;
+  if (!stripeKey) return;
   const ids = [...new Set(productIds.slice(0, 100).map(String))];
   const filter = ids.length
     ? `AND EXISTS (SELECT 1 FROM order_items WHERE order_id = orders.id

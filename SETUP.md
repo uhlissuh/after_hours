@@ -70,7 +70,7 @@ Stripe Checkout collects a US shipping address and adds one shipping charge to e
 2. In the Cloudflare Pages project, open **Settings → Variables and Secrets**. Add these **encrypted** secrets for Production:
 
    - `STRIPE_SANDBOX_SECRET_KEY`: sandbox `sk_test_...`
-   - `STRIPE_LIVE_SECRET_KEY`: live `sk_live_...` (get this from the live Stripe account, not the sandbox)
+   - `STRIPE_LIVE_SECRET_KEY`: live `sk_live_...` or restricted `rk_live_...` (get this from the live Stripe account, not the sandbox). A restricted key needs Checkout Sessions read and write permissions for creation, retrieval, and expiration.
 
 3. In the Stripe sandbox, open **Workbench → Webhooks**. Create a **Snapshot** webhook endpoint (our handler expects `event.data.object`) for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` with URL:
 

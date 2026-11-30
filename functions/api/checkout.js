@@ -16,9 +16,6 @@ export async function onRequestPost({ request, env }) {
   }
   const stripeKey = stripeMode === "sandbox" ? env.STRIPE_SANDBOX_SECRET_KEY : env.STRIPE_LIVE_SECRET_KEY;
   if (!stripeKey) return new Response(`${stripeMode} checkout has not been configured yet`, { status: 503 });
-  if (!stripeKey.startsWith(stripeMode === "sandbox" ? "sk_test_" : "sk_live_")) {
-    return new Response(`${stripeMode} Stripe credentials do not match this mode`, { status: 503 });
-  }
 
   const payload = await request.json().catch(() => null);
   if (stripeMode === "live" && Array.isArray(payload?.items)) {
@@ -88,6 +85,12 @@ export async function onRequestPost({ request, env }) {
   if (!stripeResponse.ok || !session.url || !session.id) {
     await closePendingOrder(env.DB, orderId, stripeMode, "failed");
     return new Response(stripeErrorMessage(session), { status: 502 });
+  }
+  // The returned session, not the key's spelling, is the source of truth.
+  // Never expose a live payment URL to a sandbox shopper (or the reverse).
+  if (session.livemode !== (stripeMode === "live")) {
+    await closePendingOrder(env.DB, orderId, stripeMode, "failed");
+    return new Response("Stripe credentials do not match this checkout mode", { status: 503 });
   }
 
   await env.DB.prepare("UPDATE orders SET stripe_session_id = ? WHERE id = ?").bind(session.id, orderId).run();

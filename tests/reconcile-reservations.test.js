@@ -33,7 +33,7 @@ async function scenario(firstSession, expiredSession, afterFailedExpiration) {
       : requests.length > 1 && afterFailedExpiration ? afterFailedExpiration : firstSession);
   };
   try {
-    await reconcileReservations(db, "sk_live_example", ["item-1"]);
+    await reconcileReservations(db, "rk_live_example", ["item-1"]);
   } finally {
     globalThis.fetch = originalFetch;
   }

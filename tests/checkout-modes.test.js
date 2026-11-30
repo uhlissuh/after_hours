@@ -74,7 +74,7 @@ test("sandbox checkout uses only sandbox credentials and charges shipping once",
   let sent;
   globalThis.fetch = async (_url, options) => {
     sent = options;
-    return Response.json({ id: "cs_test_123", url: "https://checkout.stripe.com/test" });
+    return Response.json({ id: "cs_test_123", url: "https://checkout.stripe.com/test", livemode: false });
   };
   try {
     const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
@@ -108,6 +108,25 @@ test("Stripe session creation failure closes the pending sandbox order", async (
     assert.ok(env.DB.statements.some(statement => statement.sql.includes("UPDATE orders SET status") &&
       statement.values[0] === "failed"));
     assert.ok(!env.DB.statements.some(statement => statement.sql.includes("DELETE FROM orders")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("sandbox checkout never returns a live payment URL even with a misconfigured key", async () => {
+  const env = { DB: database({ checkoutTest: 1 }), STRIPE_SANDBOX_SECRET_KEY: "rk_live_example" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({
+    id: "cs_live_123", url: "https://checkout.stripe.com/live", livemode: true
+  });
+  try {
+    const response = await checkout({ request: new Request(`${origin}/api/checkout`, {
+      method: "POST", headers: { cookie: "ah_session=owner" }, body: item
+    }), env });
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(await response.text(), /checkout\.stripe\.com/);
+    assert.ok(env.DB.statements.some(statement => statement.sql.includes("UPDATE orders SET status") &&
+      statement.values[0] === "failed"));
   } finally {
     globalThis.fetch = originalFetch;
   }
