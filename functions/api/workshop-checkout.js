@@ -26,7 +26,7 @@ function registration(payload) {
 export async function onRequestPost({ request, env }) {
   const origin = new URL(request.url).origin;
   if (request.headers.get("origin") !== origin) return new Response("Forbidden", { status: 403 });
-  if (Date.now() >= Date.parse("2027-01-25T11:00:00-08:00")) {
+  if (Date.now() >= Date.parse("2027-01-25T10:00:00-08:00")) {
     return new Response("Registration is closed", { status: 410 });
   }
   const session = await getSession(request, env);
