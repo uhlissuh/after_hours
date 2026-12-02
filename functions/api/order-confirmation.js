@@ -9,7 +9,7 @@ export async function onRequestGet({ request, env }) {
 
   const items = order.status === "paid"
     ? (await env.DB.prepare(
-      "SELECT product_name, quantity, unit_price_cents, choices FROM order_items WHERE order_id = ?"
+      "SELECT product_name, quantity, unit_price_cents, choices, notes FROM order_items WHERE order_id = ?"
     ).bind(order.id).all()).results
     : [];
   return Response.json({

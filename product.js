@@ -25,6 +25,13 @@ function choicesHtml(product){
   return `<fieldset class="product-choice" id="product-choice"><legend>Choose one <span>(required)</span></legend>${options.map(option=>`<label><input type="radio" name="product-choice" value="${escapeHtml(option)}" required /> ${escapeHtml(option)}</label>`).join("")}<p class="product-choice-error" id="product-choice-error" role="alert"></p></fieldset>`;
 }
 
+function noteHtml(product){
+  const prompt=String(product.note_prompt||"").trim();
+  if(!prompt)return "";
+  const required=Boolean(Number(product.note_required));
+  return `<label class="product-note" id="product-note"><span>${escapeHtml(prompt)} <em>${required?"(required)":"(optional)"}</em></span><textarea id="product-note-input" maxlength="200" rows="2"></textarea><span class="product-choice-error" id="product-note-error" role="alert"></span></label>`;
+}
+
 function updateAddButton(product){
   const button=$("#product-detail [data-add]");
   if(!button)return;
@@ -43,7 +50,7 @@ async function loadProduct(){
 
   document.title=`${product.name} · After Hours Crafts`;
   const photos=Array.isArray(product.photos)?product.photos:[];
-  $("#product-detail").innerHTML=`<article class="product-detail"><div class="product-gallery">${photos.length?`<div class="product-gallery-main" data-index="0"><img src="${escapeHtml(photos[0])}" alt="${escapeHtml(product.name)}" />${photos.length>1?`<button class="gallery-button prev" data-direction="-1" aria-label="Previous photo">←</button><button class="gallery-button next" data-direction="1" aria-label="Next photo">→</button>`:""}</div><div class="gallery-thumbs">${photos.map((photo,index)=>`<button class="${index===0?"active":""}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" /></button>`).join("")}</div>`:`<div class="product-gallery-main"></div>`}</div><div class="product-copy"><p class="eyebrow">${escapeHtml(product.category)}</p><h1>${escapeHtml(product.name)}</h1><p class="product-price">$${product.price}</p>${product.description?`<p class="product-long-description">${escapeHtml(product.description)}</p>`:""}${product.dimensions?`<p class="product-dimensions"><strong>Dimensions</strong> ${escapeHtml(product.dimensions)}</p>`:""}<p class="stock-note">${product.stock>0?`${product.stock} available`:"Currently sold out"}</p>${product.stock>0?choicesHtml(product):""}<button class="button button-pink" data-add="${escapeHtml(product.id)}" ${product.stock>0?"":"disabled"}>Add to bag <span>+</span></button></div></article>`;
+  $("#product-detail").innerHTML=`<article class="product-detail"><div class="product-gallery">${photos.length?`<div class="product-gallery-main" data-index="0"><img src="${escapeHtml(photos[0])}" alt="${escapeHtml(product.name)}" />${photos.length>1?`<button class="gallery-button prev" data-direction="-1" aria-label="Previous photo">←</button><button class="gallery-button next" data-direction="1" aria-label="Next photo">→</button>`:""}</div><div class="gallery-thumbs">${photos.map((photo,index)=>`<button class="${index===0?"active":""}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async" /></button>`).join("")}</div>`:`<div class="product-gallery-main"></div>`}</div><div class="product-copy"><p class="eyebrow">${escapeHtml(product.category)}</p><h1>${escapeHtml(product.name)}</h1><p class="product-price">$${product.price}</p>${product.description?`<p class="product-long-description">${escapeHtml(product.description)}</p>`:""}${product.dimensions?`<p class="product-dimensions"><strong>Dimensions</strong> ${escapeHtml(product.dimensions)}</p>`:""}<p class="stock-note">${product.stock>0?`${product.stock} available`:"Currently sold out"}</p>${product.stock>0?choicesHtml(product)+noteHtml(product):""}<button class="button button-pink" data-add="${escapeHtml(product.id)}" ${product.stock>0?"":"disabled"}>Add to bag <span>+</span></button></div></article>`;
   if(inBagCount(id)>Number(product.stock)){
     let allowed=Math.max(0,Number(product.stock));
     for(const item of bag.filter(item=>String(item.id)===id)){item.qty=Math.min(Number(item.qty),allowed);allowed-=item.qty}
@@ -92,8 +99,16 @@ document.addEventListener("click",event=>{
       $("#product-choice")?.classList.add("needs-choice");
       return;
     }
-    const found=bag.find(item=>String(item.id)===String(product.id)&&(item.choice||"")===picked);
-    found?found.qty++:bag.push({id:product.id,name:product.name,price:product.price,photos:product.photos,choice:picked,qty:1});
+    const notePrompt=String(product.note_prompt||"").trim();
+    const note=notePrompt?($("#product-note-input")?.value||"").replace(/\s+/g," ").trim().slice(0,200):"";
+    if(notePrompt&&Number(product.note_required)&&!note){
+      const error=$("#product-note-error");
+      if(error)error.textContent=`Please fill in “${notePrompt}” before adding to your bag.`;
+      $("#product-note")?.classList.add("needs-choice");
+      return;
+    }
+    const found=bag.find(item=>String(item.id)===String(product.id)&&(item.choice||"")===picked&&(item.note||"")===note);
+    found?found.qty++:bag.push({id:product.id,name:product.name,price:product.price,photos:product.photos,choice:picked,note,qty:1});
     localStorage.setItem("ah-bag",JSON.stringify(bag));
     renderBag();
     updateAddButton(product);
@@ -107,8 +122,10 @@ document.addEventListener("click",event=>{
 });
 
 $("#checkout-btn").addEventListener("click",beginCheckout);
+document.addEventListener("input",event=>{if(event.target.id==="product-note-input"){$("#product-note")?.classList.remove("needs-choice");const error=$("#product-note-error");if(error)error.textContent=""}});
 document.addEventListener("change",event=>{
   if(event.target.name==="fulfillment"){Bag.setFulfillment(event.target.value);renderBag()}
+  if(event.target.id==="product-note-input"){$("#product-note")?.classList.remove("needs-choice");const error=$("#product-note-error");if(error)error.textContent=""}
   if(event.target.name==="product-choice"){$("#product-choice")?.classList.remove("needs-choice");const error=$("#product-choice-error");if(error)error.textContent=""}
 });
 renderBag();

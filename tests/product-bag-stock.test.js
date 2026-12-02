@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 const script = readFileSync(new URL("../product.js", import.meta.url), "utf8");
 const bagScript = readFileSync(new URL("../bag.js", import.meta.url), "utf8");
 
-async function productPage(stock, savedBag = [], dimensions = "", choice_options = []) {
+async function productPage(stock, savedBag = [], dimensions = "", choice_options = [], note = {}) {
   const storage = new Map([["ah-bag", JSON.stringify(savedBag)]]);
   const node = () => ({ innerHTML: "", textContent: "", classList: { add() {}, remove() {} }, addEventListener() {} });
   const detail = node(), add = { dataset: { add: "bag" }, disabled: false, innerHTML: "" };
@@ -14,7 +14,8 @@ async function productPage(stock, savedBag = [], dimensions = "", choice_options
     ["#product-detail", detail],
     ["#bag-count", node()], ["#bag-items", node()],
     ["#bag-total", node()], ["#bag-shipping", node()],
-    ["#checkout-btn", node()], ["#toast", node()]
+    ["#checkout-btn", node()], ["#toast", node()],
+    ["#product-note-input", { value: "" }], ["#product-note-error", node()], ["#product-note", node()]
   ]);
   let clickHandler, picked = null;
   const document = {
@@ -35,7 +36,7 @@ async function productPage(stock, savedBag = [], dimensions = "", choice_options
     location: { search: "?id=bag" },
     URLSearchParams,
     fetch: async url => url === "/api/products"
-      ? { ok: true, json: async () => [{ id: "bag", name: "Handmade bag", stock, category: "accessories", price: 29, photos: [], dimensions, choice_options }] }
+      ? { ok: true, json: async () => [{ id: "bag", name: "Handmade bag", stock, category: "accessories", price: 29, photos: [], dimensions, choice_options, ...note }] }
       : { ok: true, json: async () => ({ shippingCents: 900, totalCents: 3800 }) },
     setTimeout() { return 1; },
     clearTimeout() {}
@@ -108,4 +109,19 @@ test("a required choice must be picked before adding, and each choice is its own
   assert.deepEqual(bag.map(item => [item.choice, item.qty]), [["Keychain loop", 1], ["Ornament hanger", 2]]);
   // Stock (3) is shared across choices.
   assert.equal(page.add.disabled, true);
+});
+
+test("a required customer note must be filled in, and different notes are separate bag lines", async () => {
+  const page = await productPage(5, [], "", [], { note_prompt: "Name to embroider", note_required: 1 });
+  assert.match(page.elements.get("#product-detail").innerHTML, /Name to embroider <em>\(required\)<\/em>/);
+  page.click("add");
+  assert.deepEqual(JSON.parse(page.storage.get("ah-bag")), []);
+  assert.match(page.elements.get("#product-note-error").textContent, /Name to embroider/);
+  page.elements.get("#product-note-input").value = "  Maya ";
+  page.click("add");
+  page.elements.get("#product-note-input").value = "Theo";
+  page.click("add");
+  page.click("add");
+  const bag = JSON.parse(page.storage.get("ah-bag"));
+  assert.deepEqual(bag.map(item => [item.note, item.qty]), [["Maya", 1], ["Theo", 2]]);
 });

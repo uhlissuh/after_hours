@@ -20,7 +20,7 @@
 
   function payload(bag) {
     return {
-      items: bag.map(item => ({ id: item.id, quantity: item.qty, choice: item.choice || "" })),
+      items: bag.map(item => ({ id: item.id, quantity: item.qty, choice: item.choice || "", note: item.note || "" })),
       fulfillment: fulfillment()
     };
   }
@@ -33,7 +33,7 @@
     if (!items) return;
     items.innerHTML = bag.length ? bag.map((item, index) => {
       const photo = Array.isArray(item.photos) ? item.photos[0] : null;
-      return `<div class="bag-item">${photo ? `<img class="bag-item-image" src="${escapeHtml(photo)}" alt="" />` : `<span class="bag-item-image bag-item-placeholder"></span>`}<div class="bag-item-copy">${escapeHtml(item.name)}${item.choice ? `<small class="bag-item-choice">${escapeHtml(item.choice)}</small>` : ""}<small>$${item.price} × ${item.qty}</small></div><button class="remove-item" data-remove-index="${index}">Remove</button></div>`;
+      return `<div class="bag-item">${photo ? `<img class="bag-item-image" src="${escapeHtml(photo)}" alt="" />` : `<span class="bag-item-image bag-item-placeholder"></span>`}<div class="bag-item-copy">${escapeHtml(item.name)}${item.choice ? `<small class="bag-item-choice">${escapeHtml(item.choice)}</small>` : ""}${item.note ? `<small class="bag-item-note">Note: ${escapeHtml(item.note)}</small>` : ""}<small>$${item.price} × ${item.qty}</small></div><button class="remove-item" data-remove-index="${index}">Remove</button></div>`;
     }).join("") : `<p class="fine-print">Your cart is empty.</p>`;
 
     const method = fulfillment();

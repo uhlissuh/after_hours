@@ -45,8 +45,8 @@ export async function onRequestPost({ request, env }) {
       ).bind(orderId, subtotalCents, Date.now(), stripeMode, stripeMode === "live" ? 1 : 0,
         stripeMode === "live" ? expiresAt * 1000 : null, fulfillment),
       ...products.map(product => env.DB.prepare(
-        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity, choices) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(orderId, product.id, product.name, product.unitPriceCents, product.quantity, product.choices))
+        "INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity, choices, notes) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(orderId, product.id, product.name, product.unitPriceCents, product.quantity, product.choices, product.notes))
     ]);
   } catch (error) {
     if (!String(error?.message).includes("Insufficient stock")) throw error;
@@ -76,7 +76,8 @@ export async function onRequestPost({ request, env }) {
     form.set(`line_items[${index}][price_data][currency]`, "usd");
     form.set(`line_items[${index}][price_data][unit_amount]`, String(product.unitPriceCents));
     form.set(`line_items[${index}][price_data][product_data][name]`, product.name);
-    if (product.choices) form.set(`line_items[${index}][price_data][product_data][description]`, product.choices);
+    const description = [product.choices, product.notes && `Note: ${product.notes}`].filter(Boolean).join(" · ");
+    if (description) form.set(`line_items[${index}][price_data][product_data][description]`, description.slice(0, 500));
     form.set(`line_items[${index}][quantity]`, String(product.quantity));
   });
 

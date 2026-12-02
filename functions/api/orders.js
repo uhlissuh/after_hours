@@ -5,7 +5,7 @@ export async function onRequestGet({ request, env }) {
 
   const orders = await env.DB.prepare("SELECT * FROM orders WHERE status = 'paid' ORDER BY paid_at DESC").all();
   const items = await env.DB.prepare(
-    "SELECT order_id, product_id, product_name, unit_price_cents, quantity, choices FROM order_items ORDER BY product_name"
+    "SELECT order_id, product_id, product_name, unit_price_cents, quantity, choices, notes FROM order_items ORDER BY product_name"
   ).all();
   const itemsByOrder = new Map();
   for (const item of items.results) {

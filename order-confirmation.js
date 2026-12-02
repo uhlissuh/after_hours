@@ -25,7 +25,7 @@ async function checkOrder(attempt = 0) {
       items.replaceChildren(...order.items.map(item => {
         const row = document.createElement("li");
         const name = document.createElement("span");
-        name.textContent = `${item.quantity} × ${item.product_name}${item.choices ? ` (${item.choices})` : ""}`;
+        name.textContent = `${item.quantity} × ${item.product_name}${item.choices ? ` (${item.choices})` : ""}${item.notes ? ` — Note: ${item.notes}` : ""}`;
         const amount = document.createElement("span");
         amount.textContent = money(item.quantity * item.unit_price_cents);
         row.append(name, amount);

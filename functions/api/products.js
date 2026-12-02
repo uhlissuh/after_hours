@@ -9,6 +9,7 @@ function isValidProduct(item) {
     Number.isFinite(Number(item.price)) && Number.isFinite(Number(item.stock)) &&
     (item.dimensions == null || (typeof item.dimensions === "string" && item.dimensions.length <= 200)) &&
     (item.choice_options == null || (typeof item.choice_options === "string" && item.choice_options.length <= 600)) &&
+    (item.note_prompt == null || (typeof item.note_prompt === "string" && item.note_prompt.length <= 120)) &&
     item.item_weight_oz !== "" && item.item_weight_oz != null &&
     Number.isFinite(Number(item.item_weight_oz)) && Number(item.item_weight_oz) > 0;
 }
@@ -17,6 +18,13 @@ function isValidProduct(item) {
 function choiceOptionsJson(value) {
   const options = String(value || "").split(",").map(option => option.trim()).filter(Boolean);
   return JSON.stringify([...new Set(options)].slice(0, 10).map(option => option.slice(0, 60)));
+}
+
+// Unchecked checkboxes are omitted from form data; a checked one is "on".
+function noteFields(item) {
+  const prompt = String(item.note_prompt || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const required = prompt && [true, "on", "true", 1, "1"].includes(item.note_required) ? 1 : 0;
+  return [prompt, required];
 }
 
 function photoKeys(photos) {
@@ -58,8 +66,8 @@ export async function onRequestPost({ request, env }) {
     return new Response("Product name, category, price, stock, and a positive item weight are required", { status: 400 });
   }
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz,dimensions,choice_options) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz), (item.dimensions || "").trim(), choiceOptionsJson(item.choice_options)).run();
+  await env.DB.prepare("INSERT INTO products (id,name,category,price,stock,color,tilt,description,photos,item_weight_oz,dimensions,choice_options,note_prompt,note_required) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, item.name.trim(), item.category, Math.max(0, Number(item.price)), Math.max(0, Number(item.stock)), "#5267d6", "0deg", item.description || "", JSON.stringify(Array.isArray(item.photos) ? item.photos : []), Number(item.item_weight_oz), (item.dimensions || "").trim(), choiceOptionsJson(item.choice_options), ...noteFields(item)).run();
   return Response.json({ id }, { status: 201 });
 }
 
@@ -76,7 +84,7 @@ export async function onRequestPut({ request, env }) {
 
   const photos = Array.isArray(item.photos) ? item.photos : [];
   await env.DB.prepare(
-    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ?, dimensions = ?, choice_options = ? WHERE id = ?"
+    "UPDATE products SET name = ?, category = ?, price = ?, stock = ?, description = ?, photos = ?, item_weight_oz = ?, dimensions = ?, choice_options = ?, note_prompt = ?, note_required = ? WHERE id = ?"
   ).bind(
     item.name.trim(),
     item.category,
@@ -87,6 +95,7 @@ export async function onRequestPut({ request, env }) {
     Number(item.item_weight_oz),
     (item.dimensions || "").trim(),
     choiceOptionsJson(item.choice_options),
+    ...noteFields(item),
     item.id
   ).run();
 
