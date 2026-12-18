@@ -24,7 +24,7 @@ async function beginCheckout(){
 }
 // Keep similar items (e.g. every "Mini Backpack- …") next to each other.
 const CATEGORY_ORDER=["accessories","clothing","home-decor"];
-function groupProducts(list){const base=p=>String(p.name).split("-")[0].trim().toLowerCase();const rank=p=>{const i=CATEGORY_ORDER.indexOf(p.category);return i<0?CATEGORY_ORDER.length:i};return [...list].sort((a,b)=>rank(a)-rank(b)||base(a).localeCompare(base(b))||String(a.name).localeCompare(String(b.name)))}
+function groupProducts(list){const base=p=>String(p.name).split("-")[0].trim().toLowerCase();const rank=p=>{const i=CATEGORY_ORDER.indexOf(p.category);return i<0?CATEGORY_ORDER.length:i};const soldOut=p=>Number(p.stock)>0?0:1;return [...list].sort((a,b)=>soldOut(a)-soldOut(b)||rank(a)-rank(b)||base(a).localeCompare(base(b))||String(a.name).localeCompare(String(b.name)))}
 renderProducts();renderBag();
 fetch("/api/products").then(response=>response.ok?response.json():Promise.reject()).then(data=>{
   if(!Array.isArray(data))throw new Error("Invalid product response");
